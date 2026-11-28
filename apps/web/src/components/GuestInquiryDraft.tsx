@@ -62,10 +62,10 @@ export function GuestInquiryDraft({
     <form onSubmit={handleSubmit} noValidate>
       <fieldset className={styles.channels}>
         <legend>{t.channel}</legend>
-        <label><input type="radio" checked={channel==='sms'} onChange={()=>{
+        <label><input type="radio" name="guest-channel" value="sms" checked={channel==='sms'} onChange={()=>{
           setChannel('sms');setContact('');setErrors({});
         }}/>{t.sms}</label>
-        <label><input type="radio" checked={channel==='email'} onChange={()=>{
+        <label><input type="radio" name="guest-channel" value="email" checked={channel==='email'} onChange={()=>{
           setChannel('email');setContact('');setErrors({});
         }}/>{t.email}</label>
       </fieldset>

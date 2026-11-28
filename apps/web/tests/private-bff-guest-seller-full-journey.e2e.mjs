@@ -293,7 +293,7 @@ try{
   };
   // SSR markup can precede React hydration. Retry this harmless selection
   // until the controlled input reflects the change; never retry mutations.
-  await waitForUi(`(()=>{if(document.querySelector('#guest-contact')?.type==='email')return true;const label=Array.from(document.querySelectorAll('label')).find(x=>x.textContent.trim()==='Email');const radio=label?.querySelector('input[type=radio]');if(radio)radio.click();return false;})()`,'email channel selected after hydration');
+  await waitForUi(`(()=>{if(document.querySelector('#guest-contact')?.type==='email')return true;const radio=document.querySelector('input[name=guest-channel][value=email]');if(radio){if(radio.checked)document.querySelector('input[name=guest-channel][value=sms]')?.click();radio.click();}return false;})()`,'email channel selected after hydration');
   await fill('#guest-contact',initialContact);
   await fill('#guest-note','PRIVATE CHROME CREATE NOTE');
   assert.equal(await evaluate(`(()=>{const el=document.querySelector('#guest-contact').closest('form').querySelector('input[type=checkbox]');if(!el)return false;el.click();return el.checked;})()`),true);
@@ -518,7 +518,7 @@ try{
   await send('Page.navigate',{url:ingress+'/kk/services/'+ids.offer});
   await waitForUi('location.pathname==='+JSON.stringify('/kk/services/'+ids.offer)+'&&document.readyState==="complete"&&document.querySelector("#guest-contact")?.type==="tel"','fresh guest wizard for decline');
   const declineAddress='ci-decline-'+randomBytes(8).toString('hex')+'@example.org';
-  await waitForUi(`(()=>{if(document.querySelector('#guest-contact')?.type==='email')return true;const label=Array.from(document.querySelectorAll('label')).find(x=>x.textContent.trim()==='Email');const radio=label?.querySelector('input[type=radio]');if(radio)radio.click();return false;})()`,'decline wizard email selected');
+  await waitForUi(`(()=>{if(document.querySelector('#guest-contact')?.type==='email')return true;const radio=document.querySelector('input[name=guest-channel][value=email]');if(radio){if(radio.checked)document.querySelector('input[name=guest-channel][value=sms]')?.click();radio.click();}return false;})()`,'decline wizard email selected');
   await fill('#guest-contact',declineAddress);
   await fill('#guest-note','PRIVATE CHROME DECLINE NOTE');
   assert.equal(await evaluate(`(()=>{const el=document.querySelector('#guest-contact').closest('form').querySelector('input[type=checkbox]');if(!el)return false;if(!el.checked)el.click();return el.checked;})()`),true);
