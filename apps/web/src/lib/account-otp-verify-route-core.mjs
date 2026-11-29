@@ -11,15 +11,16 @@ export function verifyAccountOtpMutationOrigin(origin,expected,fetchSite){
 }
 export function validateAccountOtpVerifyPayload(value){
  if(!value||typeof value!=='object'||Array.isArray(value)||
-    Object.keys(value).sort().join(',')!==
-    'challenge_id,channel,code,csrf_token'||
+    !['challenge_id,channel,code,csrf_token','challenge_id,channel,code,csrf_token,privacy_version,terms_version'].includes(Object.keys(value).sort().join(','))||
     typeof value.challenge_id!=='string'||!UUID.test(value.challenge_id)||
     !['EMAIL','SMS'].includes(value.channel)||
     typeof value.code!=='string'||!/^[0-9]{6}$/.test(value.code)||
     typeof value.csrf_token!=='string'||!CSRF.test(value.csrf_token))
   return null;
+ const signup=Object.hasOwn(value,'terms_version');
+ if(signup&&(![value.terms_version,value.privacy_version].every(v=>typeof v==='string'&&/^[A-Za-z0-9._-]{1,40}$/.test(v))))return null;
  return {challengeId:value.challenge_id.toLowerCase(),
-  channel:value.channel,code:value.code,csrfToken:value.csrf_token};
+  channel:value.channel,code:value.code,csrfToken:value.csrf_token,...(signup?{signupConsent:{termsVersion:value.terms_version,privacyVersion:value.privacy_version}}:{})};
 }
 export async function readAccountOtpVerifyPayload(stream){
  if(!stream||typeof stream.getReader!=='function')

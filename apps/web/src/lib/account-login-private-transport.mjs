@@ -13,7 +13,7 @@ export class AccountLoginTransportDenied extends Error {
 
 /** A private transport: never called with a browser-provided backend URL or key. */
 export async function verifyBackendAccountOtp({
- baseUrl,production=true,serviceKey,challengeId,channel,code,transport=fetch,
+ baseUrl,production=true,serviceKey,challengeId,channel,code,signupConsent,transport=fetch,
 }){
  if(typeof serviceKey!=='string'||!KEY.test(serviceKey)||
   Buffer.from(serviceKey,'base64').length!==32||
@@ -22,6 +22,7 @@ export async function verifyBackendAccountOtp({
   (channel!=='EMAIL'&&channel!=='SMS')||
   typeof code!=='string'||!/^[0-9]{6}$/.test(code))
   throw new AccountLoginTransportUnavailable();
+ if(signupConsent&&(![signupConsent.termsVersion,signupConsent.privacyVersion].every(v=>typeof v==='string'&&/^[A-Za-z0-9._-]{1,40}$/.test(v))))throw new AccountLoginTransportUnavailable();
  let url;
  try{
   const parsed=new URL(baseUrl);
@@ -40,7 +41,7 @@ export async function verifyBackendAccountOtp({
    method:'POST',redirect:'manual',credentials:'omit',cache:'no-store',
    headers:{'Content-Type':'application/json',Accept:'application/json',
     'X-Services-Account-Login-Key':serviceKey},
-   body:JSON.stringify({challenge_id:challengeId.toLowerCase(),channel,code}),
+   body:JSON.stringify({challenge_id:challengeId.toLowerCase(),channel,code,...(signupConsent?{terms_version:signupConsent.termsVersion,privacy_version:signupConsent.privacyVersion}:{})}),
    signal:AbortSignal.timeout(5000),
   });
   if(response.status===401)throw new AccountLoginTransportDenied();

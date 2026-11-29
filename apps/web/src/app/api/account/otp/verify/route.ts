@@ -77,7 +77,7 @@ export async function POST(request:NextRequest):Promise<NextResponse>{
  try{
   const verified=await exchangeVerifiedAccountOtpForCookie({
    challengeId:payload.challengeId,channel:payload.channel,
-   code:payload.code,
+   code:payload.code,signupConsent:payload.signupConsent,
   });
   // Never serialize the backend bearer or new session cookie value in JSON.
   const response=NextResponse.json({
