@@ -385,6 +385,47 @@ jobs:
           done
           test "$ready" = 1
           node apps/web/tests/account-otp-private-signup.e2e.mjs
+      - name: Start isolated account browser stack and verify signup
+        run: |
+          umask 077
+          for key in preauth challenge web-session; do
+            openssl rand -base64 32 > "$RUNNER_TEMP/services-account-$key-key"
+          done
+          node apps/web/tests/fixtures/account-browser-ingress.mjs > "$RUNNER_TEMP/services-account-ingress.log" 2>&1 &
+          (
+            cd apps/web
+            export SERVICES_API_BASE_URL=https://localhost:8446/v1
+            export SERVICES_WEB_ORIGIN=https://services.example.test
+            export SERVICES_WEB_ENABLE_ACCOUNT_LOGIN_BFF=enabled
+            export SERVICES_WEB_ENABLE_ACCOUNT_LOGIN_UI=enabled
+            export SERVICES_WEB_ENABLE_ACCOUNT_SIGNUP=enabled
+            export SERVICES_WEB_ENABLE_ACCOUNT_OTP_BOOTSTRAP=enabled
+            export SERVICES_WEB_ENABLE_ACCOUNT_OTP_INIT_BFF=enabled
+            export SERVICES_WEB_ENABLE_ACCOUNT_OTP_START_HTTP=enabled
+            export SERVICES_WEB_ENABLE_ACCOUNT_OTP_VERIFY_BFF=enabled
+            export SERVICES_WEB_ENABLE_ACCOUNT_SESSION_BFF=enabled
+            export SERVICES_WEB_ENABLE_ACCOUNT_HOME=enabled
+            export SERVICES_WEB_ENABLE_ACCOUNT_DEVICES_PAGE=enabled
+            export SERVICES_WEB_ACCOUNT_LOGIN_BFF_KEY="$(cat "$RUNNER_TEMP/services-account-login-key")"
+            export SERVICES_WEB_ACCOUNT_SESSION_KEY="$(cat "$RUNNER_TEMP/services-account-web-session-key")"
+            export SERVICES_WEB_ACCOUNT_OTP_PREAUTH_KEY="$(cat "$RUNNER_TEMP/services-account-preauth-key")"
+            export SERVICES_WEB_ACCOUNT_OTP_CHALLENGE_KEY="$(cat "$RUNNER_TEMP/services-account-challenge-key")"
+            export ACCOUNT_NETWORK_ATTESTATION_KEY="$(cat "$RUNNER_TEMP/services-account-network-key")"
+            export ACCOUNT_CURRENT_TERMS_VERSION=ci-terms-v1
+            export ACCOUNT_CURRENT_PRIVACY_VERSION=ci-privacy-v1
+            export ACCOUNT_TERMS_TEXT_KK="CI test terms only"
+            export ACCOUNT_TERMS_TEXT_RU="CI test terms only"
+            export ACCOUNT_PRIVACY_TEXT_KK="CI test privacy only"
+            export ACCOUNT_PRIVACY_TEXT_RU="CI test privacy only"
+            pnpm start --hostname 127.0.0.1 --port 3004 > "$RUNNER_TEMP/services-account-web.log" 2>&1 &
+          )
+          ready=0
+          for attempt in {1..30}; do
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:3014/kk/account/login >/dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          node apps/web/tests/account-browser-signup.e2e.mjs
       - name: Start isolated schedule browser ingress
         run: |
           node --input-type=module <<'NODE' > "$RUNNER_TEMP/services-schedule-ingress.log" 2>&1 &
