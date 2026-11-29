@@ -22,10 +22,13 @@ const captured=JSON.parse(await readFile(join(temp,'services-account-otp.json'),
 assert.equal(captured.challengeId,challenge.challenge_id);
 assert.equal(captured.purpose,'SIGN_UP');
 const verify={challenge_id:challenge.challenge_id,channel:'EMAIL',code:captured.code};
-const result=await post('verify',verify,auth);
+assert.equal((await post('verify',verify,auth)).status,401);
+assert.equal((await post('verify',{...verify,terms_version:'stale',privacy_version:'ci-privacy-v1'},auth)).status,401);
+const signup={...verify,terms_version:'ci-terms-v1',privacy_version:'ci-privacy-v1'};
+const result=await post('verify',signup,auth);
 assert.equal(result.status,200);
 const session=await result.json();
 assert.equal(typeof session.session_token,'string');
 assert.ok(session.expires_in_seconds>0);
-assert.equal((await post('verify',verify,auth)).status,401);
+assert.equal((await post('verify',signup,auth)).status,401);
 console.log('CI private account signup, OTP delivery, session issuance and replay denial PASS');
