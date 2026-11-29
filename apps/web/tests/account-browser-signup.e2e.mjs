@@ -42,6 +42,27 @@ try{
  const cookies=(await send('Network.getCookies',{urls:[origin]})).cookies;
  assert.ok(cookies.some(x=>x.name==='__Host-services_account_web'&&x.httpOnly&&x.secure));
  assert.equal(await evaluate('document.cookie.includes("__Host-services_account_web")'),false);
+ // Continue with the same genuinely registered account, never a seeded cookie.
+ await send('Page.navigate',{url:origin+'/kk/account/profiles'});
+ await wait('!!document.querySelector("#profile-profession")','professional creation available');
+ const profession=await evaluate(`document.querySelector('#profile-profession option[value]:not([value=""])')?.value`);
+ assert.ok(profession,'available profession');
+ await evaluate(`(()=>{const e=document.querySelector('#profile-profession');e.value=${JSON.stringify(profession)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+ await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Профиль жасау'&&!x.disabled)`,'profile creation enabled');
+ await click('Профиль жасау');
+ await wait('!!document.querySelector("input[id^=title-]")','created profile editable');
+ const selector=await evaluate(`'#'+document.querySelector('input[id^=title-]').id`);
+ await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+ await send('Input.dispatchKeyEvent',{type:'keyDown',key:'a',code:'KeyA',modifiers:2,windowsVirtualKeyCode:65});
+ await send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',modifiers:2,windowsVirtualKeyCode:65});
+ const title='CI professional '+randomBytes(4).toString('hex');
+ await send('Input.insertText',{text:title});
+ await click('Сақтау');
+ await wait(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`,'updated professional title');
+ await send('Page.navigate',{url:origin+'/kk/account/profiles'});
+ await wait(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`,'persisted professional title');
+ await send('Page.navigate',{url:origin+'/kk/account'});
+ await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Аккаунттан шығу')`,'account home returned');
  await click('Аккаунттан шығу');
  await wait('location.pathname==="/kk"','confirmed logout');
  assert.ok(!(await send('Network.getCookies',{urls:[origin]})).cookies.some(x=>x.name==='__Host-services_account_web'));

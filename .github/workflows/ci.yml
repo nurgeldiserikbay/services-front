@@ -404,6 +404,9 @@ jobs:
             export SERVICES_WEB_ENABLE_ACCOUNT_OTP_START_HTTP=enabled
             export SERVICES_WEB_ENABLE_ACCOUNT_OTP_VERIFY_BFF=enabled
             export SERVICES_WEB_ENABLE_ACCOUNT_SESSION_BFF=enabled
+            export SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILES=enabled
+            export SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILE_CREATION=enabled
+            export SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILE_EDITING=enabled
             export SERVICES_WEB_ENABLE_ACCOUNT_HOME=enabled
             export SERVICES_WEB_ENABLE_ACCOUNT_DEVICES_PAGE=enabled
             export SERVICES_WEB_ACCOUNT_LOGIN_BFF_KEY="$(cat "$RUNNER_TEMP/services-account-login-key")"
