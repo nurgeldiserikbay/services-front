@@ -355,6 +355,33 @@ jobs:
       - name: Verify isolated account OTP bootstrap stays CSRF-bound and verify disabled
         id: account_otp_bootstrap_e2e
         run: node apps/web/tests/account-otp-bootstrap-live-http.e2e.mjs
+      - name: Verify private account OTP registration with isolated delivery
+        run: |
+          umask 077
+          for key in login network otp contact encryption session; do
+            openssl rand -base64 32 > "$RUNNER_TEMP/services-account-$key-key"
+          done
+          cp apps/web/tests/fixtures/account-otp-ci-server.mjs services-back/test/account-otp-ci-server.mjs
+          (
+            cd services-back
+            export SERVICES_TEST_ACCOUNT_OTP_DELIVERY=fixture
+            export SERVICES_ENABLE_ACCOUNT_LOGIN_HTTP=enabled
+            export SERVICES_ENABLE_ACCOUNT_OTP_DISPATCH_HTTP=enabled
+            export ACCOUNT_LOGIN_BFF_KEY="$(cat "$RUNNER_TEMP/services-account-login-key")"
+            export ACCOUNT_NETWORK_ATTESTATION_KEY="$(cat "$RUNNER_TEMP/services-account-network-key")"
+            export ACCOUNT_OTP_HMAC_KEY="$(cat "$RUNNER_TEMP/services-account-otp-key")"
+            export ACCOUNT_CONTACT_HMAC_KEY="$(cat "$RUNNER_TEMP/services-account-contact-key")"
+            export ACCOUNT_CONTACT_ENCRYPTION_KEY="$(cat "$RUNNER_TEMP/services-account-encryption-key")"
+            export ACCOUNT_SESSION_HMAC_KEY="$(cat "$RUNNER_TEMP/services-account-session-key")"
+            node test/account-otp-ci-server.mjs > "$RUNNER_TEMP/services-account-ci.log" 2>&1 &
+          )
+          ready=0
+          for attempt in {1..30}; do
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:3104/v1/professions >/dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          node apps/web/tests/account-otp-private-signup.e2e.mjs
       - name: Start isolated schedule browser ingress
         run: |
           node --input-type=module <<'NODE' > "$RUNNER_TEMP/services-schedule-ingress.log" 2>&1 &
