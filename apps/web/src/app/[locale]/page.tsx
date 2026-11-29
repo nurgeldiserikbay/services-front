@@ -70,6 +70,7 @@ export default async function Marketplace({ params, searchParams }: Props) {
       <header className="header">
         <Link className="brand" href={'/' + locale}>{t.brand}<span className="brandDot">.</span></Link>
         <nav className="language" aria-label={t.languageNavigation}>
+          {process.env.SERVICES_WEB_ENABLE_ACCOUNT_LOGIN_UI==='enabled'&&process.env.SERVICES_WEB_ENABLE_ACCOUNT_LOGIN_BFF==='enabled'&&process.env.SERVICES_WEB_ENABLE_ACCOUNT_OTP_START_HTTP==='enabled'&&<Link href={'/'+locale+'/account/login'}>{locale==='kk'?'Кіру / Тіркелу':'Вход / Регистрация'}</Link>}
           <Link href={localeLink('kk')} aria-current={locale === 'kk' ? 'page' : undefined}>ҚАЗ</Link>
           <Link href={localeLink('ru')} aria-current={locale === 'ru' ? 'page' : undefined}>РУС</Link>
         </nav>
