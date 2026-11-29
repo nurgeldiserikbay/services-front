@@ -18,8 +18,8 @@ https.createServer({key:readFileSync(join(temp,'api.key')),cert:readFileSync(joi
 http.createServer((req,res)=>{
  const headers={...req.headers,host:'127.0.0.1:3004'};
  delete headers['x-services-network-proof'];
- if(req.method==='POST'&&headers.origin==='http://127.0.0.1:3014'&&headers['sec-fetch-site']==='same-origin'){
-  if(['/api/account/otp/start','/api/account/otp/verify','/api/account/logout'].includes(req.url))headers.origin='https://services.example.test';
+ if(['POST','PATCH'].includes(req.method)&&headers.origin==='http://127.0.0.1:3014'&&headers['sec-fetch-site']==='same-origin'){
+  if(['/api/account/otp/start','/api/account/otp/verify','/api/account/logout'].includes(req.url)||(req.method==='POST'&&req.url==='/api/account/profiles')||(req.method==='PATCH'&&/^\/api\/account\/profiles\/[0-9a-f-]+$/.test(req.url)))headers.origin='https://services.example.test';
   if(req.url==='/api/account/otp/start'){
    const ts=String(Date.now());
    headers['x-services-network-proof']='v1.'+digest+'.'+ts+'.'+createHmac('sha256',key).update('services-otp-network:v1\n'+digest+'\n'+ts).digest('hex');
