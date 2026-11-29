@@ -47,7 +47,13 @@ try{
  await wait('!!document.querySelector("#profile-profession")','professional creation available');
  const profession=await evaluate(`document.querySelector('#profile-profession option[value]:not([value=""])')?.value`);
  assert.ok(profession,'available profession');
- await evaluate(`(()=>{const e=document.querySelector('#profile-profession');e.value=${JSON.stringify(profession)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+ await evaluate("document.querySelector('#profile-profession').focus()");
+ await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Home',code:'Home',windowsVirtualKeyCode:36});
+ await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Home',code:'Home',windowsVirtualKeyCode:36});
+ await send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});
+ await send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});
+ await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+ await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
  await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Профиль жасау'&&!x.disabled)`,'profile creation enabled');
  await click('Профиль жасау');
  await wait('!!document.querySelector("input[id^=title-]")','created profile editable');
