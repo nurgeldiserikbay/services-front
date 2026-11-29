@@ -13,7 +13,7 @@ async function request(path:string,body?:object){
  if(!response.ok)throw Error('unavailable');
  return await response.json();
 }
-export function AccountOtpLogin({locale}:{locale:Locale}){
+export function AccountOtpLogin({locale,consent}:{locale:Locale;consent:{termsVersion:string;privacyVersion:string;termsText:string;privacyText:string}|null}){
  const t=copy[locale],router=useRouter();
  const [purpose,setPurpose]=useState<'SIGN_IN'|'SIGN_UP'>('SIGN_IN');
  const [channel,setChannel]=useState<'EMAIL'|'SMS'>('EMAIL');
@@ -21,12 +21,13 @@ export function AccountOtpLogin({locale}:{locale:Locale}){
  const [code,setCode]=useState('');
  const [challenge,setChallenge]=useState<{id:string;csrf:string}|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(false);
+ const [termsAccepted,setTermsAccepted]=useState(false),[privacyAccepted,setPrivacyAccepted]=useState(false);
  const locked=useRef(false);
  async function submit(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();if(locked.current)return;locked.current=true;setBusy(true);setError(false);
+  e.preventDefault();if(locked.current||(purpose==='SIGN_UP'&&(!consent||!termsAccepted||!privacyAccepted)))return;locked.current=true;setBusy(true);setError(false);
   try{
    if(challenge){
-    const result=await request('verify',{challenge_id:challenge.id,channel,code,csrf_token:challenge.csrf});
+    const result=await request('verify',{challenge_id:challenge.id,channel,code,csrf_token:challenge.csrf,...(purpose==='SIGN_UP'&&consent?{terms_version:consent.termsVersion,privacy_version:consent.privacyVersion}:{})});
     if(result?.code!=='AUTHENTICATED')throw Error('unavailable');
     setCode('');setContact('');router.replace('/'+locale+'/account');router.refresh();
    }else{
@@ -43,13 +44,19 @@ export function AccountOtpLogin({locale}:{locale:Locale}){
  {!challenge?<fieldset disabled={busy}>
  <legend>{t.title}</legend>
  <label><input type="radio" name="purpose" checked={purpose==='SIGN_IN'} onChange={()=>setPurpose('SIGN_IN')}/>{t.signin}</label>
- <label><input type="radio" name="purpose" checked={purpose==='SIGN_UP'} onChange={()=>setPurpose('SIGN_UP')}/>{t.signup}</label>
+ {consent&&<label><input type="radio" name="purpose" checked={purpose==='SIGN_UP'} onChange={()=>setPurpose('SIGN_UP')}/>{t.signup}</label>}
  <label><input type="radio" name="channel" checked={channel==='EMAIL'} onChange={()=>{setChannel('EMAIL');setContact('');}}/>{t.email}</label>
  <label><input type="radio" name="channel" checked={channel==='SMS'} onChange={()=>{setChannel('SMS');setContact('');}}/>{t.phone}</label>
  <label htmlFor="account-contact">{channel==='EMAIL'?t.email:t.phone}</label>
  <input id="account-contact" type={channel==='EMAIL'?'email':'tel'} autoComplete={channel==='EMAIL'?'email':'tel'} value={contact} onChange={e=>setContact(e.target.value)} maxLength={254} required/>
+ {purpose==='SIGN_UP'&&consent&&<>
+ <details><summary>{locale==='kk'?'Пайдалану шарттары':'Условия использования'} ({consent.termsVersion})</summary><p style={{whiteSpace:'pre-wrap'}}>{consent.termsText}</p></details>
+ <label><input type="checkbox" required checked={termsAccepted} onChange={e=>setTermsAccepted(e.target.checked)}/>{locale==='kk'?'Пайдалану шарттарын қабылдаймын':'Принимаю условия использования'}</label>
+ <details><summary>{locale==='kk'?'Құпиялық саясаты':'Политика конфиденциальности'} ({consent.privacyVersion})</summary><p style={{whiteSpace:'pre-wrap'}}>{consent.privacyText}</p></details>
+ <label><input type="checkbox" required checked={privacyAccepted} onChange={e=>setPrivacyAccepted(e.target.checked)}/>{locale==='kk'?'Құпиялық саясатын қабылдаймын':'Принимаю политику конфиденциальности'}</label>
+ </>}
  </fieldset>:<><label htmlFor="account-code">{t.code}</label><input id="account-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value)} required disabled={busy}/></>}
- <button type="submit" disabled={busy}>{busy?t.busy:challenge?t.verify:t.send}</button>
+ <button type="submit" disabled={busy||(purpose==='SIGN_UP'&&(!termsAccepted||!privacyAccepted))}>{busy?t.busy:challenge?t.verify:t.send}</button>
  {error&&<p role="alert">{t.error}</p>}
  </form></section>;
 }
