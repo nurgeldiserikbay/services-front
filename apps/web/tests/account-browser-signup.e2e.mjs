@@ -23,7 +23,7 @@ try{
   ws.addEventListener('message',receive);ws.send(JSON.stringify({id,method,params}));
  });
  const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});assert.ok(!r.exceptionDetails);return r.result.value;};
- const wait=async(expression,label)=>{for(let i=0;i<150;i++){try{if(await evaluate(expression))return;}catch{}await new Promise(r=>setTimeout(r,100));}assert.fail(label);};
+ const wait=async(expression,label)=>{for(let i=0;i<300;i++){try{if(await evaluate(expression))return;}catch{}await new Promise(r=>setTimeout(r,100));}assert.fail(label);};
  const click=async(label)=>assert.equal(await evaluate(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()===${JSON.stringify(label)}&&!x.disabled);if(!b)return false;b.click();return true;})()`),true,label);
  const fill=async(selector,value)=>{assert.equal(await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)return false;e.focus();return true;})()`),true);await send('Input.insertText',{text:value});};
  await send('Page.navigate',{url:origin+'/kk/account/login'});
@@ -47,7 +47,10 @@ try{
  await wait('!!document.querySelector("#profile-profession")','professional creation available');
  const profession=await evaluate(`document.querySelector('#profile-profession option[value]:not([value=""])')?.value`);
  assert.ok(profession,'available profession');
- await evaluate(`(()=>{const e=document.querySelector('#profile-profession');e.value=${JSON.stringify(profession)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+ // Native select keyboard behavior varies in headless Chrome. Use the
+ // DOM selection API and dispatch both input and change, retrying after hydration.
+ await wait(`(()=>{const e=document.querySelector('#profile-profession');if(!e)return false;const value=${JSON.stringify(profession)};if(e.value===value)return true;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,value);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return false;})()`,'profession selection interaction');
+ await wait(`document.querySelector('#profile-profession')?.value===${JSON.stringify(profession)}`,'profession selected');
  await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Профиль жасау'&&!x.disabled)`,'profile creation enabled');
  await click('Профиль жасау');
  await wait('!!document.querySelector("input[id^=title-]")','created profile editable');
@@ -57,14 +60,33 @@ try{
  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',modifiers:2,windowsVirtualKeyCode:65});
  const title='CI professional '+randomBytes(4).toString('hex');
  await send('Input.insertText',{text:title});
+ await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Сақтау'&&!x.disabled)`,'profile edit enabled');
  await click('Сақтау');
  await wait(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`,'updated professional title');
  await send('Page.navigate',{url:origin+'/kk/account/profiles'});
  await wait(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`,'persisted professional title');
  await send('Page.navigate',{url:origin+'/kk/account'});
  await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Аккаунттан шығу')`,'account home returned');
- await click('Аккаунттан шығу');
- await wait('location.pathname==="/kk"','confirmed logout');
+ // A full document navigation can expose SSR controls before React attaches.
+ // Retry only while the button is idle and no logout failure is reported.
+ const logoutStatuses=[];
+ await send('Network.enable');
+ ws.addEventListener('message',event=>{
+  const e=JSON.parse(event.data);
+  if(e.method==='Network.responseReceived'){
+   const u=new URL(e.params.response.url);
+   if(u.origin===origin&&['/api/account/sessions','/api/account/logout'].includes(u.pathname))
+    logoutStatuses.push({path:u.pathname,status:e.params.response.status});
+  }
+ });
+ for(let attempt=0;attempt<20;attempt++){
+  const state=await evaluate(`(()=>({done:location.pathname==='/kk',alert:!!document.querySelector('[role=alert]'),idle:[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Аккаунттан шығу'&&!x.disabled)}))()`).catch(()=>null);
+  if(state?.done||state?.alert||logoutStatuses.some(x=>x.path==='/api/account/logout'))break;
+  if(state?.idle)await click('Аккаунттан шығу');
+  await new Promise(r=>setTimeout(r,500));
+ }
+ try{await wait('location.pathname==="/kk"','confirmed logout');}catch(error){console.log('CI logout boundary statuses',JSON.stringify(logoutStatuses));throw error;}
+
  assert.ok(!(await send('Network.getCookies',{urls:[origin]})).cookies.some(x=>x.name==='__Host-services_account_web'));
  console.log('CI Chrome signup, explicit consent, OTP, account home and logout PASS');
 }finally{ws?.close();browser.kill();await new Promise(r=>setTimeout(r,300));await rm(profile,{recursive:true,force:true,maxRetries:3}).catch(()=>{});}

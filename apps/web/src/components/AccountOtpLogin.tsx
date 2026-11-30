@@ -43,8 +43,8 @@ export function AccountOtpLogin({locale,consent}:{locale:Locale;consent:{termsVe
  return <section className="hero"><h1>{t.title}</h1><form className="searchForm" onSubmit={submit}>
  {!challenge?<fieldset disabled={busy}>
  <legend>{t.title}</legend>
- <label><input type="radio" name="purpose" checked={purpose==='SIGN_IN'} onChange={()=>setPurpose('SIGN_IN')}/>{t.signin}</label>
- {consent&&<label><input type="radio" name="purpose" checked={purpose==='SIGN_UP'} onChange={()=>setPurpose('SIGN_UP')}/>{t.signup}</label>}
+ <label><input type="radio" name="purpose" checked={purpose==='SIGN_IN'} onChange={()=>setPurpose('SIGN_IN')} onClick={()=>setPurpose('SIGN_IN')}/>{t.signin}</label>
+ {consent&&<label><input type="radio" name="purpose" checked={purpose==='SIGN_UP'} onChange={()=>setPurpose('SIGN_UP')} onClick={()=>setPurpose('SIGN_UP')}/>{t.signup}</label>}
  <label><input type="radio" name="channel" checked={channel==='EMAIL'} onChange={()=>{setChannel('EMAIL');setContact('');}}/>{t.email}</label>
  <label><input type="radio" name="channel" checked={channel==='SMS'} onChange={()=>{setChannel('SMS');setContact('');}}/>{t.phone}</label>
  <label htmlFor="account-contact">{channel==='EMAIL'?t.email:t.phone}</label>
