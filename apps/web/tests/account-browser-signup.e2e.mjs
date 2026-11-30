@@ -44,7 +44,7 @@ try{
  assert.equal(await evaluate('document.cookie.includes("__Host-services_account_web")'),false);
  // Continue with the same genuinely registered account, never a seeded cookie.
  await send('Page.navigate',{url:origin+'/kk/account/profiles'});
- await wait('!!document.querySelector("#profile-profession")','professional creation available');
+ await wait('!!document.querySelector("#profile-profession:not(:disabled)")','professional creation hydrated');
  const profession=await evaluate(`document.querySelector('#profile-profession option[value]:not([value=""])')?.value`);
  assert.ok(profession,'available profession');
  // Native select keyboard behavior varies in headless Chrome. Use the
