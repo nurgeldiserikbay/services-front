@@ -65,6 +65,20 @@ try{
  await wait(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`,'updated professional title');
  await send('Page.navigate',{url:origin+'/kk/account/profiles'});
  await wait(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`,'persisted professional title');
+ // Verify a single registered account can own multiple distinct professions.
+ await wait('!!document.querySelector("#profile-profession:not(:disabled)")','second profession form ready');
+ assert.equal(await evaluate(`[...document.querySelectorAll('#profile-profession option')].some(x=>x.value===${JSON.stringify(profession)})`),false,'owned profession excluded');
+ const secondProfession=await evaluate(`document.querySelector('#profile-profession option[value]:not([value=""])')?.value`);
+ assert.ok(secondProfession,'CI catalog must provide a second profession');
+ assert.notEqual(secondProfession,profession);
+ await wait(`(()=>{const e=document.querySelector('#profile-profession');if(!e||e.disabled)return false;if(e.value===${JSON.stringify(secondProfession)})return true;e.value=${JSON.stringify(secondProfession)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return false;})()`,'second profession selected');
+ await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Профиль жасау'&&!x.disabled)`,'second creation enabled');
+ await click('Профиль жасау');
+ await wait('document.querySelectorAll("input[id^=title-]").length===2','two owned professional profiles');
+ await send('Page.navigate',{url:origin+'/kk/account/profiles'});
+ await wait('document.querySelectorAll("input[id^=title-]").length===2','both profiles persisted');
+ assert.equal(await evaluate(`[...document.querySelectorAll('#profile-profession option')].some(x=>[${JSON.stringify(profession)},${JSON.stringify(secondProfession)}].includes(x.value))`),false,'both owned professions excluded');
+ assert.equal(await evaluate(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`),true,'first profile remains intact');
  await send('Page.navigate',{url:origin+'/kk/account'});
  await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Аккаунттан шығу')`,'account home returned');
  // A full document navigation can expose SSR controls before React attaches.
@@ -88,5 +102,5 @@ try{
  try{await wait('location.pathname==="/kk"','confirmed logout');}catch(error){console.log('CI logout boundary statuses',JSON.stringify(logoutStatuses));throw error;}
 
  assert.ok(!(await send('Network.getCookies',{urls:[origin]})).cookies.some(x=>x.name==='__Host-services_account_web'));
- console.log('CI Chrome signup, explicit consent, OTP, account home and logout PASS');
+ console.log('CI Chrome signup, explicit consent, OTP, two distinct persisted professional profiles and logout PASS');
 }finally{ws?.close();browser.kill();await new Promise(r=>setTimeout(r,300));await rm(profile,{recursive:true,force:true,maxRetries:3}).catch(()=>{});}
