@@ -430,7 +430,7 @@ jobs:
             sleep 2
           done
           test "$ready" = 1
-          node apps/web/tests/account-browser-signup.e2e.mjs
+          node apps/web/tests/account-browser-signup.e2e.mjs || { grep -F 'CI preview upstream boundary' "$RUNNER_TEMP/services-account-ingress.log" || true; exit 1; }
       - name: Start isolated schedule browser ingress
         run: |
           node --input-type=module <<'NODE' > "$RUNNER_TEMP/services-schedule-ingress.log" 2>&1 &
