@@ -67,8 +67,26 @@ try{
  await wait(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`,'persisted professional title');
  await send('Page.navigate',{url:origin+'/kk/account'});
  await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Аккаунттан шығу')`,'account home returned');
- await click('Аккаунттан шығу');
- await wait('location.pathname==="/kk"','confirmed logout');
+ // A full document navigation can expose SSR controls before React attaches.
+ // Retry only while the button is idle and no logout failure is reported.
+ const logoutStatuses=[];
+ await send('Network.enable');
+ ws.addEventListener('message',event=>{
+  const e=JSON.parse(event.data);
+  if(e.method==='Network.responseReceived'){
+   const u=new URL(e.params.response.url);
+   if(u.origin===origin&&['/api/account/sessions','/api/account/logout'].includes(u.pathname))
+    logoutStatuses.push({path:u.pathname,status:e.params.response.status});
+  }
+ });
+ for(let attempt=0;attempt<20;attempt++){
+  const state=await evaluate(`(()=>({done:location.pathname==='/kk',alert:!!document.querySelector('[role=alert]'),idle:[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Аккаунттан шығу'&&!x.disabled)}))()`).catch(()=>null);
+  if(state?.done||state?.alert||logoutStatuses.some(x=>x.path==='/api/account/logout'))break;
+  if(state?.idle)await click('Аккаунттан шығу');
+  await new Promise(r=>setTimeout(r,500));
+ }
+ try{await wait('location.pathname==="/kk"','confirmed logout');}catch(error){console.log('CI logout boundary statuses',JSON.stringify(logoutStatuses));throw error;}
+
  assert.ok(!(await send('Network.getCookies',{urls:[origin]})).cookies.some(x=>x.name==='__Host-services_account_web'));
  console.log('CI Chrome signup, explicit consent, OTP, account home and logout PASS');
 }finally{ws?.close();browser.kill();await new Promise(r=>setTimeout(r,300));await rm(profile,{recursive:true,force:true,maxRetries:3}).catch(()=>{});}
