@@ -54,6 +54,7 @@ try{
  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});
  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+ await wait(`document.querySelector('#profile-profession')?.value===${JSON.stringify(profession)}`,'profession selected');
  await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Профиль жасау'&&!x.disabled)`,'profile creation enabled');
  await click('Профиль жасау');
  await wait('!!document.querySelector("input[id^=title-]")','created profile editable');
