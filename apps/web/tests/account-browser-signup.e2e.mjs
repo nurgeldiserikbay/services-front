@@ -65,6 +65,20 @@ try{
  await wait(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`,'updated professional title');
  await send('Page.navigate',{url:origin+'/kk/account/profiles'});
  await wait(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`,'persisted professional title');
+ // A person may own distinct professions, but cannot recreate an owned one.
+ await wait('!!document.querySelector("#profile-profession:not(:disabled)")','second profession form hydrated');
+ assert.equal(await evaluate(`[...document.querySelectorAll('#profile-profession option')].some(e=>e.value===${JSON.stringify(profession)})`),false,'owned profession excluded');
+ const second=await evaluate(`document.querySelector('#profile-profession option[value]:not([value=""])')?.value`);
+ assert.ok(second,'second distinct profession available in catalog fixture');
+ assert.notEqual(second,profession);
+ await wait(`(()=>{const e=document.querySelector('#profile-profession');if(!e||e.disabled)return false;if(e.value===${JSON.stringify(second)})return true;e.value=${JSON.stringify(second)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return false;})()`,'second profession selected');
+ await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Профиль жасау'&&!x.disabled)`,'second profile creation enabled');
+ await click('Профиль жасау');
+ await wait('document.querySelectorAll("input[id^=title-]").length===2','two distinct professional profiles');
+ await send('Page.navigate',{url:origin+'/kk/account/profiles'});
+ await wait('document.querySelectorAll("input[id^=title-]").length===2','both profiles persisted');
+ assert.equal(await evaluate(`[...document.querySelectorAll('#profile-profession option')].some(e=>[${JSON.stringify(profession)},${JSON.stringify(second)}].includes(e.value))`),false,'both owned professions excluded');
+ assert.ok(await evaluate(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`),'first profile unchanged');
  await send('Page.navigate',{url:origin+'/kk/account'});
  await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Аккаунттан шығу')`,'account home returned');
  // A full document navigation can expose SSR controls before React attaches.

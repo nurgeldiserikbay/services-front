@@ -179,7 +179,8 @@ jobs:
           INSERT INTO persons(id,user_id,display_name) VALUES
             ('10000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000001','CI Specialist');
           INSERT INTO professions(id,code,name) VALUES
-            ('10000000-0000-4000-8000-000000000003','ci-stage2-profession','Stage 2 CI Profession');
+            ('10000000-0000-4000-8000-000000000003','ci-stage2-profession','Stage 2 CI Profession'),
+            ('10000000-0000-4000-8000-000000000099','ci-stage2-profession-second','Stage 2 CI Second Profession');
           INSERT INTO service_definitions(id,code,name) VALUES
             ('10000000-0000-4000-8000-000000000004','ci-stage2-service','Stage 2 CI Service');
           INSERT INTO profession_services(profession_id,service_id) VALUES
