@@ -79,6 +79,13 @@ try{
  await wait('document.querySelectorAll("input[id^=title-]").length===2','both profiles persisted');
  assert.equal(await evaluate(`[...document.querySelectorAll('#profile-profession option')].some(e=>[${JSON.stringify(profession)},${JSON.stringify(second)}].includes(e.value))`),false,'both owned professions excluded');
  assert.ok(await evaluate(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`),'first profile unchanged');
+ // Preview the edited profile without publishing private draft data.
+ const previewPath=await evaluate(`[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent===${JSON.stringify(title)})?.querySelector('a[href$="/preview"]')?.getAttribute('href')`);
+ assert.match(previewPath??'',/^\\/kk\\/account\\/profiles\\/[0-9a-f-]+\\/preview$/);
+ await send('Page.navigate',{url:origin+previewPath});
+ await wait('document.querySelector("h1")?.textContent==="Профильді алдын ала көру"','owner preview rendered');
+ assert.equal(await evaluate(`document.querySelector('section[aria-label="Өңделетін нұсқа"] h3')?.textContent`),title);
+ assert.equal(await evaluate(`document.querySelector('section[aria-label="Жарияланған нұсқа"] p')?.textContent`),'Әлі жарияланбаған.');
  await send('Page.navigate',{url:origin+'/kk/account'});
  await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Аккаунттан шығу')`,'account home returned');
  // A full document navigation can expose SSR controls before React attaches.
