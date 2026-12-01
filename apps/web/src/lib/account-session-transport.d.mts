@@ -65,3 +65,7 @@ export type ActiveScheduleView={request_id:string;request_version:number;actor:'
 export function readBackendActiveSchedule(options:ScheduleTransportOptions&{requestId:string}):Promise<ActiveScheduleView>;
 
 export function createBackendProfessionalOffer(options:AccountSessionTransportOptions&{profileId:string;definitionId:string;title:string;idempotencyKey:string}):Promise<{kind:'created';id:string}|{kind:'conflict'|'not_found'}>;
+
+export type OwnProfessionalOffer={id:string;definition_id:string;title:string;status:'draft'|'published'|'paused'|'archived';revision:number;delivery_mode:'online'|'at_location'|'at_customer'|'hybrid';price_label:string|null};
+export type OwnProfessionalOfferPage={items:OwnProfessionalOffer[];next_cursor:string|null};
+export function listBackendProfessionalOffers(options:AccountSessionTransportOptions&{profileId:string;cursor?:string|null}):Promise<OwnProfessionalOfferPage>;
