@@ -7,7 +7,7 @@ import EditOfferForm from './EditOfferForm';
 import WithdrawOfferButton from './WithdrawOfferButton';
 import ActivateOfferButton from './ActivateOfferButton';
 import SubmitOfferModerationButton from './SubmitOfferModerationButton';
-import {getOwnProfessionalOffers} from '@/lib/account-session-bff.server';
+import {getOwnProfessionalOffers,getOwnOfferModerationStatus} from '@/lib/account-session-bff.server';
 export const dynamic='force-dynamic';
 export const revalidate=0;
 export const runtime='nodejs';
@@ -19,9 +19,31 @@ export default async function OffersPage({params,searchParams}:{params:Promise<{
   process.env.SERVICES_WEB_ENABLE_ACCOUNT_SESSION_BFF!=='enabled'||
   process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILES!=='enabled'||
   process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_INVENTORY!=='enabled')notFound();
+ const cookieValue=(await cookies()).get(ACCOUNT_WEB_COOKIE)?.value;
  let page;
- try{page=await getOwnProfessionalOffers((await cookies()).get(ACCOUNT_WEB_COOKIE)?.value,id,cursor??null);}catch{notFound();}
+ try{page=await getOwnProfessionalOffers(cookieValue,id,cursor??null);}catch{notFound();}
+ const moderationEnabled=process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_MODERATION_STATUS==='enabled';
+ const moderation=new Map<string,string>();
+ if(moderationEnabled){
+  const eligible=page.items.filter(offer=>offer.status==='draft'||offer.status==='paused');
+  // Bound fan-out to four requests at a time, with per-request transport deadline.
+  for(let offset=0;offset<eligible.length;offset+=4){
+   await Promise.all(eligible.slice(offset,offset+4).map(async offer=>{
+    try{const value=await getOwnOfferModerationStatus(cookieValue,id,offer.id);moderation.set(offer.id,value.offer_revision===offer.revision?value.state:'unavailable');}
+    catch{moderation.set(offer.id,'unavailable');}
+   }));
+  }
+ }
  const kk=locale==='kk';
+ const moderationLabels:Record<string,string>={
+  not_submitted:kk?'Модерацияға жіберілмеген':'Не отправлена на модерацию',
+  pending:kk?'Тексеріліп жатыр':'На рассмотрении',
+  approved:kk?'Мақұлданған':'Одобрена',
+  rejected:kk?'Қабылданбаған':'Отклонена',
+  stale_pending:kk?'Алдыңғы нұсқа қаралуда':'На рассмотрении предыдущая версия',
+  closed_without_decision:kk?'Шешімсіз жабылған':'Закрыта без решения',
+  unavailable:kk?'Күйі белгісіз. Бетті жаңартыңыз.':'Статус недоступен. Обновите страницу.',
+ };
  const base='/'+locale+'/account/profiles/'+id+'/offers';
  const statuses={draft:kk?'Жоба':'Черновик',published:kk?'Жарияланған':'Опубликована',paused:kk?'Тоқтатылған':'На паузе',archived:kk?'Архивте':'В архиве'};
  const modes={online:kk?'Онлайн':'Онлайн',at_location:kk?'Маманның мекенжайында':'У специалиста',at_customer:kk?'Клиенттің мекенжайында':'У клиента',hybrid:kk?'Аралас':'Смешанный'};
@@ -36,9 +58,10 @@ export default async function OffersPage({params,searchParams}:{params:Promise<{
     <p>{statuses[offer.status]} · {modes[offer.delivery_mode]}</p>
     {offer.price_label!==null&&<p>{offer.price_label}</p>}
     <p>{kk?'Нұсқа':'Версия'}: {offer.revision}</p>
+    {moderationEnabled&&moderation.has(offer.id)&&<p>{kk?'Модерация':'Модерация'}: {moderationLabels[moderation.get(offer.id)??'unavailable']}</p>}
     {process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_EDITING==='enabled'&&offer.status==='draft'&&<EditOfferForm kk={kk} csrf={page.csrf} profileId={id} offer={offer}/>}
-    {process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_MODERATION_INTAKE==='enabled'&&(offer.status==='draft'||offer.status==='paused')&&<SubmitOfferModerationButton key={'moderation:'+offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} profileId={id} offer={offer}/>}
-    {process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_ACTIVATION==='enabled'&&(offer.status==='draft'||offer.status==='paused')&&<ActivateOfferButton key={'activate:'+offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} profileId={id} offer={offer}/>}
+    {process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_MODERATION_INTAKE==='enabled'&&(offer.status==='draft'||offer.status==='paused')&&(!moderationEnabled||moderation.get(offer.id)==='not_submitted')&&<SubmitOfferModerationButton key={'moderation:'+offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} profileId={id} offer={offer}/>}
+    {process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_ACTIVATION==='enabled'&&(offer.status==='draft'||offer.status==='paused')&&(!moderationEnabled||moderation.get(offer.id)==='approved')&&<ActivateOfferButton key={'activate:'+offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} profileId={id} offer={offer}/>}
     {process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_WITHDRAWAL==='enabled'&&offer.status!=='archived'&&<WithdrawOfferButton key={offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} profileId={id} offer={offer}/>}
    </article></li>)}</ul>}
   <nav aria-label={kk?'Қызметтер беттері':'Страницы услуг'}>
