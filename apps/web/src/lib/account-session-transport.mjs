@@ -725,3 +725,26 @@ export async function activateBackendProfessionalOffer({baseUrl,production=true,
   return {kind:'updated',id:row.id,revision:row.revision,status:row.status};
  }catch{throw new AccountSessionTransportUnavailable();}
 }
+
+/** Submit only the specified owned revision for moderation. */
+export async function submitBackendOfferModeration({baseUrl,production=true,accountBearer,profileId,offerId,revision,transport=fetch}){
+ if(![profileId,offerId].every(x=>typeof x==='string'&&UUID.test(x))||!Number.isSafeInteger(revision)||revision<1||revision>=2147483647)throw new AccountSessionTransportUnavailable();
+ try{
+  const response=await transport(endpoint(baseUrl,production,'/me/professional-profiles/'+profileId.toLowerCase()+'/offers/'+offerId.toLowerCase()+'/submit-moderation'),{
+   method:'POST',headers:{...headers(accountBearer),'Content-Type':'application/json','If-Match':'"'+revision+'"'},body:'{}',cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+  });
+  if([401,403,404,409].includes(response.status)){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   return {kind:response.status===409?'conflict':'not_found'};
+  }
+  const cache=response.headers.get('cache-control')??'',length=response.headers.get('content-length');
+  if(response.status!==201||response.headers.has('content-range')||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get('content-type')??'')||
+   !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cache)||/(?:^|,)\s*(?:public|s-maxage\s*=)/i.test(cache)||(length!==null&&(!/^\d+$/.test(length)||Number(length)>512))){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   throw new AccountSessionTransportUnavailable();
+  }
+  const row=await readBoundedJson(response);
+  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='case_id,offer_id,offer_revision,state'||typeof row.case_id!=='string'||!UUID.test(row.case_id)||row.offer_id!==offerId.toLowerCase()||row.offer_revision!==revision||!['triage','decision'].includes(row.state))throw new AccountSessionTransportUnavailable();
+  return {kind:'submitted',receipt:row};
+ }catch{throw new AccountSessionTransportUnavailable();}
+}
