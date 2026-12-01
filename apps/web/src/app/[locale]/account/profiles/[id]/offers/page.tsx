@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {isLocale} from '@/lib/i18n';
 import {ACCOUNT_WEB_COOKIE} from '@/lib/account-web-session.server';
 import EditOfferForm from './EditOfferForm';
+import WithdrawOfferButton from './WithdrawOfferButton';
 import {getOwnProfessionalOffers} from '@/lib/account-session-bff.server';
 export const dynamic='force-dynamic';
 export const revalidate=0;
@@ -34,6 +35,7 @@ export default async function OffersPage({params,searchParams}:{params:Promise<{
     {offer.price_label!==null&&<p>{offer.price_label}</p>}
     <p>{kk?'Нұсқа':'Версия'}: {offer.revision}</p>
     {process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_EDITING==='enabled'&&offer.status==='draft'&&<EditOfferForm kk={kk} csrf={page.csrf} profileId={id} offer={offer}/>}
+    {process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_WITHDRAWAL==='enabled'&&offer.status!=='archived'&&<WithdrawOfferButton key={offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} profileId={id} offer={offer}/>}
    </article></li>)}</ul>}
   <nav aria-label={kk?'Қызметтер беттері':'Страницы услуг'}>
    {cursor&&<Link href={base}>{kk?'Бірінші бет':'Первая страница'}</Link>}
