@@ -5,7 +5,8 @@ import {isLocale} from '@/lib/i18n';
 import {ACCOUNT_WEB_COOKIE} from '@/lib/account-web-session.server';
 import EditProfileForm from './EditProfileForm';
 import CreateProfileForm from './CreateProfileForm';
-import {getPublicProfessions,type ProfessionOption} from '@/lib/api';
+import CreateOfferForm from './CreateOfferForm';
+import {getPublicProfessions,getPublicServiceDefinitions,type ProfessionOption} from '@/lib/api';
 import {getProfessionalProfileCreationContext,getOwnProfessionalProfiles} from '@/lib/account-session-bff.server';
 import type {OwnProfessionalProfile} from '@/lib/account-session-transport.mjs';
 export const dynamic='force-dynamic';
@@ -31,6 +32,18 @@ export default async function ProfilesPage({params}:{params:Promise<{locale:stri
  if(process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILE_EDITING==='enabled'){
   try{editCsrf=(await getProfessionalProfileCreationContext((await cookies()).get(ACCOUNT_WEB_COOKIE)?.value)).csrf;}catch{/* remain read-only */}
  }
+ const offerContexts=new Map<string,{csrf:string;definitions:ProfessionOption[]}>();
+ if(process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_CREATION==='enabled'){
+  try{
+   const context=await getProfessionalProfileCreationContext((await cookies()).get(ACCOUNT_WEB_COOKIE)?.value);
+   for(const profile of context.profiles.filter(p=>p.lifecycle_status==='draft'||p.lifecycle_status==='published')){
+    try{
+     const definitions=await getPublicServiceDefinitions(profile.profession_id);
+     if(definitions.length)offerContexts.set(profile.id,{csrf:context.csrf,definitions});
+    }catch{/* keep the profile readable if taxonomy is unavailable */}
+   }
+  }catch{/* fail closed */}
+ }
  const statuses={draft:kk?'Жоба':'Черновик',published:kk?'Жарияланған':'Опубликован',paused:kk?'Тоқтатылған':'На паузе',archived:kk?'Архивте':'В архиве'};
  return <main id="main-content" className="shell">
   <header className="header"><Link className="brand" href={'/'+locale}>Services<span className="brandDot">.</span></Link>
@@ -44,6 +57,7 @@ export default async function ProfilesPage({params}:{params:Promise<{locale:stri
     {profile.about&&<p>{profile.about}</p>}
     <p>{kk?'Қызметтер':'Услуги'}: {profile.offers.length}</p>
     {process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILE_PREVIEW==='enabled'&&<Link href={'/'+locale+'/account/profiles/'+profile.id+'/preview'}>{kk?'Алдын ала көру':'Предпросмотр'}</Link>}
+    {offerContexts.has(profile.id)&&<CreateOfferForm kk={kk} profileId={profile.id} {...offerContexts.get(profile.id)!}/>}
     {editCsrf&&<EditProfileForm kk={kk} csrf={editCsrf} profile={{id:profile.id,version:profile.version,title:profile.title,about:profile.about}}/>}
    </article></li>)}</ul>}
  </main>;
