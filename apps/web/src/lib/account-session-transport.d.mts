@@ -69,3 +69,7 @@ export function createBackendProfessionalOffer(options:AccountSessionTransportOp
 export type OwnProfessionalOffer={id:string;definition_id:string;title:string;status:'draft'|'published'|'paused'|'archived';revision:number;delivery_mode:'online'|'at_location'|'at_customer'|'hybrid';price_label:string|null};
 export type OwnProfessionalOfferPage={items:OwnProfessionalOffer[];next_cursor:string|null};
 export function listBackendProfessionalOffers(options:AccountSessionTransportOptions&{profileId:string;cursor?:string|null}):Promise<OwnProfessionalOfferPage>;
+
+export type DraftOfferEdit={title?:string;price_label?:string|null};
+export function validDraftOfferEdit(body:unknown):body is DraftOfferEdit;
+export function updateBackendProfessionalOffer(options:AccountSessionTransportOptions&{profileId:string;offerId:string;revision:number;body:DraftOfferEdit}):Promise<{kind:'updated';id:string;revision:number}|{kind:'conflict'|'not_found'}>;
