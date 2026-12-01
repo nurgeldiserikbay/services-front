@@ -76,3 +76,6 @@ export function updateBackendProfessionalOffer(options:AccountSessionTransportOp
 
 export type OfferWithdrawalAction='pause'|'archive';
 export function withdrawBackendProfessionalOffer(options:AccountSessionTransportOptions&{profileId:string;offerId:string;revision:number;action:OfferWithdrawalAction}):Promise<{kind:'updated';id:string;revision:number;status:'paused'|'archived'}|{kind:'conflict'|'not_found'}>;
+
+export type OfferActivationAction='publish'|'resume';
+export function activateBackendProfessionalOffer(options:AccountSessionTransportOptions&{profileId:string;offerId:string;revision:number;action:OfferActivationAction}):Promise<{kind:'updated';id:string;revision:number;status:'published'}|{kind:'conflict'|'not_found'}>;
