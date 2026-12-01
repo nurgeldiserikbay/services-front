@@ -82,3 +82,6 @@ export function activateBackendProfessionalOffer(options:AccountSessionTransport
 
 export type OfferModerationSubmission={case_id:string;offer_id:string;offer_revision:number;state:'triage'|'decision'};
 export function submitBackendOfferModeration(options:AccountSessionTransportOptions&{profileId:string;offerId:string;revision:number}):Promise<{kind:'submitted';receipt:OfferModerationSubmission}|{kind:'conflict'|'not_found'}>;
+
+export type OfferModerationStatus={offer_id:string;offer_revision:number;state:'not_submitted'|'pending'|'approved'|'rejected'|'closed_without_decision'|'stale_pending'};
+export function readBackendOfferModerationStatus(options:AccountSessionTransportOptions&{profileId:string;offerId:string}):Promise<OfferModerationStatus>;
