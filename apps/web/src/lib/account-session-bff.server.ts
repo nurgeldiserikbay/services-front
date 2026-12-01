@@ -2,7 +2,7 @@ import 'server-only';
 import {readAccountWebSession,authenticateAccountWebMutation}
  from './account-web-session.server';
 import {listBackendAccountSessions,revokeBackendAccountSession,
- revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,withdrawBackendProfessionalOffer,type OfferWithdrawalAction,activateBackendProfessionalOffer,type OfferActivationAction,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
+ revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,withdrawBackendProfessionalOffer,type OfferWithdrawalAction,activateBackendProfessionalOffer,type OfferActivationAction,submitBackendOfferModeration,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
  from './account-session-transport.mjs';
 
 function config(){
@@ -192,4 +192,11 @@ export async function activateOwnProfessionalOffer(input:{cookieValue:string|und
  const auth=authenticateAccountWebMutation(input);
  if(!auth)throw new Error('unauthorized');
  return activateBackendProfessionalOffer({...config(),accountBearer:auth.accountBearer,profileId:input.profileId,offerId:input.offerId,revision:input.revision,action:input.action});
+}
+
+/** Owner moderation intake requires an authenticated same-origin mutation. */
+export async function submitOwnOfferModeration(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;profileId:string;offerId:string;revision:number}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return submitBackendOfferModeration({...config(),accountBearer:auth.accountBearer,profileId:input.profileId,offerId:input.offerId,revision:input.revision});
 }
