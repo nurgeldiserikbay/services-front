@@ -2,7 +2,7 @@ import 'server-only';
 import {readAccountWebSession,authenticateAccountWebMutation}
  from './account-web-session.server';
 import {listBackendAccountSessions,revokeBackendAccountSession,
- revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,withdrawBackendProfessionalOffer,type OfferWithdrawalAction,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
+ revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,withdrawBackendProfessionalOffer,type OfferWithdrawalAction,activateBackendProfessionalOffer,type OfferActivationAction,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
  from './account-session-transport.mjs';
 
 function config(){
@@ -185,4 +185,11 @@ export async function withdrawOwnProfessionalOffer(input:{cookieValue:string|und
  const auth=authenticateAccountWebMutation(input);
  if(!auth)throw new Error('unauthorized');
  return withdrawBackendProfessionalOffer({...config(),accountBearer:auth.accountBearer,profileId:input.profileId,offerId:input.offerId,revision:input.revision,action:input.action});
+}
+
+/** Only authenticated same-origin account mutations may activate offers. */
+export async function activateOwnProfessionalOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;profileId:string;offerId:string;revision:number;action:OfferActivationAction}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return activateBackendProfessionalOffer({...config(),accountBearer:auth.accountBearer,profileId:input.profileId,offerId:input.offerId,revision:input.revision,action:input.action});
 }
