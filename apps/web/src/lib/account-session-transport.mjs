@@ -643,3 +643,39 @@ export async function listBackendProfessionalOffers({baseUrl,production=true,acc
   return page;
  }catch{throw new AccountSessionTransportUnavailable();}
 }
+
+export function validDraftOfferEdit(body){
+ if(!body||typeof body!=='object'||Array.isArray(body)||Object.getPrototypeOf(body)!==Object.prototype)return false;
+ const keys=Reflect.ownKeys(body),fields=Object.getOwnPropertyDescriptors(body);
+ if(!keys.length||keys.some(k=>typeof k!=='string'||!['title','price_label'].includes(k))||Object.values(fields).some(d=>!d.enumerable||!Object.hasOwn(d,'value')))return false;
+ const valid=(s,min,max)=>typeof s==='string'&&s.trim().length>=min&&s.trim().length<=max&&!/[\u0000-\u001f\u007f]/.test(s);
+ return (!fields.title||valid(fields.title.value,3,200))&&(!fields.price_label||fields.price_label.value===null||valid(fields.price_label.value,1,160));
+}
+export async function updateBackendProfessionalOffer({baseUrl,production=true,accountBearer,profileId,offerId,revision,body,transport=fetch}){
+ if(![profileId,offerId].every(x=>typeof x==='string'&&UUID.test(x))||!Number.isSafeInteger(revision)||revision<1||revision>=2147483647||!validDraftOfferEdit(body))throw new AccountSessionTransportUnavailable();
+ const edit={};
+ if(Object.hasOwn(body,'title'))edit.title=body.title.trim();
+ if(Object.hasOwn(body,'price_label'))edit.price_label=body.price_label===null?null:body.price_label.trim();
+ try{
+  const response=await transport(endpoint(baseUrl,production,'/me/professional-profiles/'+profileId.toLowerCase()+'/offers/'+offerId.toLowerCase()),{
+   method:'PATCH',headers:{...headers(accountBearer),'Content-Type':'application/json','If-Match':'"'+revision+'"'},body:JSON.stringify(edit),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+  });
+  if([401,403,404,409].includes(response.status)){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   return {kind:response.status===409?'conflict':'not_found'};
+  }
+  const cache=response.headers.get('cache-control')??'',length=response.headers.get('content-length');
+  if(response.status!==200||response.headers.has('content-range')||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get('content-type')??'')||
+    !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cache)||/(?:^|,)\s*(?:public|s-maxage\s*=)/i.test(cache)||(length!==null&&(!/^\d+$/.test(length)||Number(length)>4096))){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   throw new AccountSessionTransportUnavailable();
+  }
+  const row=await readBoundedJson(response);
+  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='definition_id,delivery_mode,id,price_label,revision,status,title'||
+    row.id!==offerId.toLowerCase()||row.revision!==revision+1||row.status!=='draft'||typeof row.definition_id!=='string'||!UUID.test(row.definition_id)||
+    typeof row.title!=='string'||row.title.length>200||!['online','at_location','at_customer','hybrid'].includes(row.delivery_mode)||
+    !(row.price_label===null||(typeof row.price_label==='string'&&row.price_label.length<=160))||
+    (Object.hasOwn(edit,'title')&&row.title!==edit.title)||(Object.hasOwn(edit,'price_label')&&row.price_label!==edit.price_label))throw new AccountSessionTransportUnavailable();
+  return {kind:'updated',id:row.id,revision:row.revision};
+ }catch{throw new AccountSessionTransportUnavailable();}
+}
