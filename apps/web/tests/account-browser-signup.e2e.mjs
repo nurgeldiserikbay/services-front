@@ -81,9 +81,17 @@ try{
  assert.ok(await evaluate(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`),'first profile unchanged');
  // Preview the edited profile without publishing private draft data.
  const previewPath=await evaluate(`[...document.querySelectorAll('article')].find(a=>a.querySelector('h2')?.textContent===${JSON.stringify(title)})?.querySelector('a[href$="/preview"]')?.getAttribute('href')`);
- assert.match(previewPath??'',/^\\/kk\\/account\\/profiles\\/[0-9a-f-]+\\/preview$/);
+ assert.match(previewPath??'',new RegExp('^/kk/account/profiles/[0-9a-f-]+/preview$'));
+ await send('Network.enable');
+ const previewStatuses=[];
+ ws.addEventListener('message',event=>{
+  const e=JSON.parse(event.data);
+  if(e.method==='Network.responseReceived'&&e.params.type==='Document'&&e.params.response.url===origin+previewPath)
+   previewStatuses.push(e.params.response.status);
+ });
  await send('Page.navigate',{url:origin+previewPath});
- await wait('document.querySelector("h1")?.textContent==="Профильді алдын ала көру"','owner preview rendered');
+ try{await wait('document.querySelector("h1")?.textContent==="Профильді алдын ала көру"','owner preview rendered');}
+ catch(error){console.log('CI owner preview diagnostic',JSON.stringify({statuses:previewStatuses,expectedPath:await evaluate('location.pathname.endsWith("/preview")'),headingPresent:await evaluate('!!document.querySelector("h1")')}));throw error;}
  assert.equal(await evaluate(`document.querySelector('section[aria-label="Өңделетін нұсқа"] h3')?.textContent`),title);
  assert.equal(await evaluate(`document.querySelector('section[aria-label="Жарияланған нұсқа"] p')?.textContent`),'Әлі жарияланбаған.');
  await send('Page.navigate',{url:origin+'/kk/account'});

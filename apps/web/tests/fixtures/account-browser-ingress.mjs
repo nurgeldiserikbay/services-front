@@ -9,7 +9,12 @@ const key=Buffer.from(readFileSync(join(temp,'services-account-network-key'),'ut
 if(key.length!==32)throw Error('invalid key');
 const digest=randomBytes(32).toString('hex');
 function proxy(req,res,port,headers){
- const upstream=http.request({hostname:'127.0.0.1',port,path:req.url,method:req.method,headers,timeout:15000},reply=>{res.writeHead(reply.statusCode,reply.headers);reply.pipe(res);});
+ const upstream=http.request({hostname:'127.0.0.1',port,path:req.url,method:req.method,headers,timeout:15000},reply=>{
+  if(port===3104&&req.method==='GET'&&/^\/v1\/me\/professional-profiles\/[0-9a-f-]+\/preview$/.test(req.url)){
+   console.log('CI preview upstream boundary',JSON.stringify({status:reply.statusCode,cacheControl:reply.headers['cache-control']??null,contentType:reply.headers['content-type']??null}));
+  }
+  res.writeHead(reply.statusCode,reply.headers);reply.pipe(res);
+ });
  upstream.on('timeout',()=>upstream.destroy());
  upstream.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});
  req.pipe(upstream);
