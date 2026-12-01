@@ -2,7 +2,7 @@ import 'server-only';
 import {readAccountWebSession,authenticateAccountWebMutation}
  from './account-web-session.server';
 import {listBackendAccountSessions,revokeBackendAccountSession,
- revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
+ revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
  from './account-session-transport.mjs';
 
 function config(){
@@ -157,4 +157,11 @@ export async function getActiveAccountSchedule(cookieValue:string|undefined,requ
  const session=readAccountWebSession(cookieValue);
  if(!session)throw new Error('unauthorized');
  return readBackendActiveSchedule({...config(),accountBearer:session.token,requestId});
+}
+
+/** Sealed account cookie and same-origin CSRF verification precede all draft writes. */
+export async function createOwnProfessionalOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;profileId:string;definitionId:string;title:string;idempotencyKey:string}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return createBackendProfessionalOffer({...config(),accountBearer:auth.accountBearer,profileId:input.profileId,definitionId:input.definitionId,title:input.title,idempotencyKey:input.idempotencyKey});
 }
