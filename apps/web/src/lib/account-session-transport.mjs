@@ -609,3 +609,37 @@ export async function createBackendProfessionalOffer({baseUrl,production=true,ac
   return {kind:'created',id:row.id};
  }catch{throw new AccountSessionTransportUnavailable();}
 }
+
+/** Private, bounded owner inventory. Never reuse the public offer model. */
+export async function listBackendProfessionalOffers({baseUrl,production=true,accountBearer,profileId,cursor=null,transport=fetch}){
+ if(typeof profileId!=='string'||!UUID.test(profileId)||(cursor!==null&&(typeof cursor!=='string'||!UUID.test(cursor))))throw new AccountSessionTransportUnavailable();
+ const before=cursor?.toLowerCase()??null;
+ try{
+  const response=await transport(endpoint(baseUrl,production,'/me/professional-profiles/'+profileId.toLowerCase()+'/offers')+(before?'?cursor='+before:''),{
+   method:'GET',headers:headers(accountBearer),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+  });
+  const cache=response.headers.get('cache-control')??'',length=response.headers.get('content-length');
+  if(response.status!==200||response.headers.has('content-range')||
+   !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get('content-type')??'')||
+   !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cache)||/(?:^|,)\s*(?:public|s-maxage\s*=)/i.test(cache)||
+   (length!==null&&(!/^\d+$/.test(length)||Number(length)>MAX_BYTES))){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   throw new AccountSessionTransportUnavailable();
+  }
+  const page=await readBoundedJson(response);
+  if(!page||typeof page!=='object'||Array.isArray(page)||Object.keys(page).sort().join(',')!=='items,next_cursor'||!Array.isArray(page.items)||page.items.length>20)throw new AccountSessionTransportUnavailable();
+  let previous=before;
+  for(const row of page.items){
+   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='definition_id,delivery_mode,id,price_label,revision,status,title'||
+    typeof row.id!=='string'||!UUID.test(row.id)||row.id!==row.id.toLowerCase()||(previous!==null&&row.id<=previous)||
+    typeof row.definition_id!=='string'||!UUID.test(row.definition_id)||
+    typeof row.title!=='string'||row.title.length>200||!['draft','published','paused','archived'].includes(row.status)||
+    !Number.isSafeInteger(row.revision)||row.revision<1||row.revision>2147483647||
+    !['online','at_location','at_customer','hybrid'].includes(row.delivery_mode)||
+    !(row.price_label===null||(typeof row.price_label==='string'&&row.price_label.length<=160)))throw new AccountSessionTransportUnavailable();
+   previous=row.id;
+  }
+  if(page.next_cursor!==null&&(page.items.length!==20||page.next_cursor!==previous))throw new AccountSessionTransportUnavailable();
+  return page;
+ }catch{throw new AccountSessionTransportUnavailable();}
+}
