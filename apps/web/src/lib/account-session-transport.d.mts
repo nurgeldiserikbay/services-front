@@ -63,3 +63,5 @@ export function mutateBackendAccountSchedule(options:ScheduleTransportOptions&{
 export type ActiveScheduleProposal={id:string;revision:number;initiator:'customer'|'seller';start_at:string;end_at:string;timezone:string;can_resolve:boolean};
 export type ActiveScheduleView={request_id:string;request_version:number;actor:'customer'|'seller';can_propose:boolean;proposal:ActiveScheduleProposal|null};
 export function readBackendActiveSchedule(options:ScheduleTransportOptions&{requestId:string}):Promise<ActiveScheduleView>;
+
+export function createBackendProfessionalOffer(options:AccountSessionTransportOptions&{profileId:string;definitionId:string;title:string;idempotencyKey:string}):Promise<{kind:'created';id:string}|{kind:'conflict'|'not_found'}>;
