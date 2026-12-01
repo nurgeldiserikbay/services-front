@@ -64,7 +64,17 @@ export async function searchPublicMarketplace(
 }
 /** Read the canonical public taxonomy; never invent fallback professions. */
 export async function getPublicProfessions(): Promise<ProfessionOption[]> {
-  const response = await fetch(getPublicApiUrl('/professions'), {
+  return getPublicTaxonomy(getPublicApiUrl('/professions'));
+}
+
+export async function getPublicServiceDefinitions(professionId:string): Promise<ProfessionOption[]> {
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(professionId))throw new Error('Invalid profession ID');
+  const url=new URL(getPublicApiUrl('/service-definitions'));
+  url.searchParams.set('profession_id',professionId.toLowerCase());
+  return getPublicTaxonomy(url);
+}
+async function getPublicTaxonomy(url:URL|string): Promise<ProfessionOption[]> {
+  const response = await fetch(url, {
     cache: 'no-store',
     headers: {Accept: 'application/json'},
     signal: AbortSignal.timeout(5000),
