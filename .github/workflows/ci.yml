@@ -367,6 +367,7 @@ jobs:
             cd services-back
             export SERVICES_TEST_ACCOUNT_OTP_DELIVERY=fixture
             export SERVICES_ENABLE_PROFILE_PREVIEW=enabled
+            export SERVICES_ENABLE_PROFILE_PUBLISH=enabled
             export SERVICES_ENABLE_ACCOUNT_LOGIN_HTTP=enabled
             export SERVICES_ENABLE_ACCOUNT_SIGNUP_HTTP=enabled
             export ACCOUNT_CURRENT_TERMS_VERSION=ci-terms-v1
@@ -410,6 +411,7 @@ jobs:
             export SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILE_CREATION=enabled
             export SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILE_EDITING=enabled
             export SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILE_PREVIEW=enabled
+            export SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILE_PUBLICATION=enabled
             export SERVICES_WEB_ENABLE_ACCOUNT_HOME=enabled
             export SERVICES_WEB_ENABLE_ACCOUNT_DEVICES_PAGE=enabled
             export SERVICES_WEB_ACCOUNT_LOGIN_BFF_KEY="$(cat "$RUNNER_TEMP/services-account-login-key")"
