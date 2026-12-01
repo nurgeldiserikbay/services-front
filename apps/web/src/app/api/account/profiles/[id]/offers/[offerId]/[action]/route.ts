@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {ACCOUNT_WEB_COOKIE,authenticateAccountWebMutation} from '@/lib/account-web-session.server';
-import {withdrawOwnProfessionalOffer} from '@/lib/account-session-bff.server';
+import {withdrawOwnProfessionalOffer,activateOwnProfessionalOffer} from '@/lib/account-session-bff.server';
 export const dynamic='force-dynamic';
 export const revalidate=0;
 export const runtime='nodejs';
@@ -9,11 +9,14 @@ const reply=(status:number,code:string)=>NextResponse.json({code},{status,header
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const LIMIT=128;
 export async function POST(request:NextRequest,context:{params:Promise<{id:string;offerId:string;action:string}>}){
- if(process.env.SERVICES_WEB_ENABLE_ACCOUNT_SESSION_BFF!=='enabled'||process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILES!=='enabled'||process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_WITHDRAWAL!=='enabled')return reply(404,'UNAVAILABLE');
+ if(process.env.SERVICES_WEB_ENABLE_ACCOUNT_SESSION_BFF!=='enabled'||process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILES!=='enabled')return reply(404,'UNAVAILABLE');
  const auth={cookieValue:request.cookies.get(ACCOUNT_WEB_COOKIE)?.value,csrfToken:request.headers.get('x-services-csrf')??undefined,origin:request.headers.get('origin'),fetchSite:request.headers.get('sec-fetch-site')};
  try{if(!authenticateAccountWebMutation(auth))return reply(404,'UNAVAILABLE');}catch{return reply(503,'UNAVAILABLE');}
  const {id,offerId,action}=await context.params;const match=request.headers.get('if-match');
- if(action!=='pause'&&action!=='archive')return reply(404,'UNAVAILABLE');
+ if(action!=='pause'&&action!=='archive'&&action!=='publish'&&action!=='resume')return reply(404,'UNAVAILABLE');
+ if(action==='pause'||action==='archive'){
+  if(process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_WITHDRAWAL!=='enabled')return reply(404,'UNAVAILABLE');
+ }else if(process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_ACTIVATION!=='enabled')return reply(404,'UNAVAILABLE');
  if(!uuid.test(id)||!uuid.test(offerId)||!match||!/^"[1-9][0-9]{0,9}"$/.test(match)||new URL(request.url).search||
  !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')??'')||request.headers.has('content-encoding')||!request.body)return reply(400,'INVALID_REQUEST');
  const revision=Number(match.slice(1,-1));
@@ -22,12 +25,16 @@ export async function POST(request:NextRequest,context:{params:Promise<{id:strin
  if(length!==null&&(!/^\d+$/.test(length)||Number(length)>LIMIT))return reply(400,'INVALID_REQUEST');
  const reader=request.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let bytes=0,text='';
  try{
-  while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>LIMIT){await reader.cancel();return reply(400,'INVALID_REQUEST');}text+=decoder.decode(value,{stream:true});}
+  while(true){const {done,value}=await reader.read();if(done)break;if(!(value instanceof Uint8Array))return reply(400,'INVALID_REQUEST');bytes+=value.byteLength;if(bytes>LIMIT){await reader.cancel();return reply(400,'INVALID_REQUEST');}text+=decoder.decode(value,{stream:true});}
+  if(length!==null&&Number(length)!==bytes)return reply(400,'INVALID_REQUEST');
   const body:unknown=JSON.parse(text+decoder.decode());
   if(!body||typeof body!=='object'||Array.isArray(body)||Object.keys(body).length!==0)return reply(400,'INVALID_REQUEST');
  }catch{return reply(400,'INVALID_REQUEST');}finally{reader.releaseLock();}
  try{
-  const result=await withdrawOwnProfessionalOffer({...auth,profileId:id,offerId,revision,action});
+  const common={...auth,profileId:id,offerId,revision};
+  const result=action==='pause'||action==='archive'
+   ?await withdrawOwnProfessionalOffer({...common,action})
+   :await activateOwnProfessionalOffer({...common,action});
   if(result.kind==='updated')return NextResponse.json({code:'UPDATED',id:result.id,revision:result.revision,status:result.status},{status:200,headers});
   return result.kind==='conflict'?reply(409,'CONFLICT'):reply(404,'UNAVAILABLE');
  }catch{return reply(503,'UNAVAILABLE');}
