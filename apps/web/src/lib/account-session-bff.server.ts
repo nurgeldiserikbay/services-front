@@ -170,7 +170,8 @@ export async function createOwnProfessionalOffer(input:{cookieValue:string|undef
 export async function getOwnProfessionalOffers(cookieValue:string|undefined,profileId:string,cursor:string|null=null){
  const cookie=readAccountWebSession(cookieValue);
  if(!cookie)throw new Error('unauthorized');
- return listBackendProfessionalOffers({...config(),accountBearer:cookie.token,profileId,cursor});
+ const page=await listBackendProfessionalOffers({...config(),accountBearer:cookie.token,profileId,cursor});
+ return {...page,csrf:cookie.csrf};
 }
 
 export async function updateOwnProfessionalOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;profileId:string;offerId:string;revision:number;body:DraftOfferEdit}){
