@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {ACCOUNT_WEB_COOKIE,authenticateAccountWebMutation} from '@/lib/account-web-session.server';
-import {withdrawOwnProfessionalOffer,activateOwnProfessionalOffer} from '@/lib/account-session-bff.server';
+import {withdrawOwnProfessionalOffer,activateOwnProfessionalOffer,submitOwnOfferModeration} from '@/lib/account-session-bff.server';
 export const dynamic='force-dynamic';
 export const revalidate=0;
 export const runtime='nodejs';
@@ -13,9 +13,11 @@ export async function POST(request:NextRequest,context:{params:Promise<{id:strin
  const auth={cookieValue:request.cookies.get(ACCOUNT_WEB_COOKIE)?.value,csrfToken:request.headers.get('x-services-csrf')??undefined,origin:request.headers.get('origin'),fetchSite:request.headers.get('sec-fetch-site')};
  try{if(!authenticateAccountWebMutation(auth))return reply(404,'UNAVAILABLE');}catch{return reply(503,'UNAVAILABLE');}
  const {id,offerId,action}=await context.params;const match=request.headers.get('if-match');
- if(action!=='pause'&&action!=='archive'&&action!=='publish'&&action!=='resume')return reply(404,'UNAVAILABLE');
+ if(action!=='pause'&&action!=='archive'&&action!=='publish'&&action!=='resume'&&action!=='submit-moderation')return reply(404,'UNAVAILABLE');
  if(action==='pause'||action==='archive'){
   if(process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_WITHDRAWAL!=='enabled')return reply(404,'UNAVAILABLE');
+ }else if(action==='submit-moderation'){
+  if(process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_MODERATION_INTAKE!=='enabled')return reply(404,'UNAVAILABLE');
  }else if(process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_ACTIVATION!=='enabled')return reply(404,'UNAVAILABLE');
  if(!uuid.test(id)||!uuid.test(offerId)||!match||!/^"[1-9][0-9]{0,9}"$/.test(match)||new URL(request.url).search||
  !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')??'')||request.headers.has('content-encoding')||!request.body)return reply(400,'INVALID_REQUEST');
@@ -32,6 +34,11 @@ export async function POST(request:NextRequest,context:{params:Promise<{id:strin
  }catch{return reply(400,'INVALID_REQUEST');}finally{reader.releaseLock();}
  try{
   const common={...auth,profileId:id,offerId,revision};
+  if(action==='submit-moderation'){
+   const result=await submitOwnOfferModeration(common);
+   if(result.kind==='submitted')return NextResponse.json({code:'SUBMITTED',...result.receipt},{status:200,headers});
+   return result.kind==='conflict'?reply(409,'CONFLICT'):reply(404,'UNAVAILABLE');
+  }
   const result=action==='pause'||action==='archive'
    ?await withdrawOwnProfessionalOffer({...common,action})
    :await activateOwnProfessionalOffer({...common,action});
