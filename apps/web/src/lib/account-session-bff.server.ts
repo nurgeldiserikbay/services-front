@@ -2,7 +2,7 @@ import 'server-only';
 import {readAccountWebSession,authenticateAccountWebMutation}
  from './account-web-session.server';
 import {listBackendAccountSessions,revokeBackendAccountSession,
- revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
+ revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
  from './account-session-transport.mjs';
 
 function config(){
@@ -164,4 +164,11 @@ export async function createOwnProfessionalOffer(input:{cookieValue:string|undef
  const auth=authenticateAccountWebMutation(input);
  if(!auth)throw new Error('unauthorized');
  return createBackendProfessionalOffer({...config(),accountBearer:auth.accountBearer,profileId:input.profileId,definitionId:input.definitionId,title:input.title,idempotencyKey:input.idempotencyKey});
+}
+
+/** Owner inventory is revalidated against the live backend session. */
+export async function getOwnProfessionalOffers(cookieValue:string|undefined,profileId:string,cursor:string|null=null){
+ const cookie=readAccountWebSession(cookieValue);
+ if(!cookie)throw new Error('unauthorized');
+ return listBackendProfessionalOffers({...config(),accountBearer:cookie.token,profileId,cursor});
 }
