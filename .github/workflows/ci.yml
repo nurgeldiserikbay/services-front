@@ -366,6 +366,7 @@ jobs:
           (
             cd services-back
             export SERVICES_TEST_ACCOUNT_OTP_DELIVERY=fixture
+            export SERVICES_ENABLE_PROFILE_PREVIEW=enabled
             export SERVICES_ENABLE_ACCOUNT_LOGIN_HTTP=enabled
             export SERVICES_ENABLE_ACCOUNT_SIGNUP_HTTP=enabled
             export ACCOUNT_CURRENT_TERMS_VERSION=ci-terms-v1
