@@ -748,3 +748,22 @@ export async function submitBackendOfferModeration({baseUrl,production=true,acco
   return {kind:'submitted',receipt:row};
  }catch{throw new AccountSessionTransportUnavailable();}
 }
+
+/** Private current moderation projection; never infer approval from a submission. */
+export async function readBackendOfferModerationStatus({baseUrl,production=true,accountBearer,profileId,offerId,transport=fetch}){
+ if(![profileId,offerId].every(x=>typeof x==='string'&&UUID.test(x)))throw new AccountSessionTransportUnavailable();
+ try{
+  const response=await transport(endpoint(baseUrl,production,'/me/professional-profiles/'+profileId.toLowerCase()+'/offers/'+offerId.toLowerCase()+'/moderation-status'),{
+   method:'GET',headers:headers(accountBearer),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+  });
+  const cache=response.headers.get('cache-control')??'',length=response.headers.get('content-length');
+  if(response.status!==200||response.headers.has('content-range')||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get('content-type')??'')||
+   !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cache)||/(?:^|,)\s*(?:public|s-maxage\s*=)/i.test(cache)||(length!==null&&(!/^\d+$/.test(length)||Number(length)>512))){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   throw new AccountSessionTransportUnavailable();
+  }
+  const row=await readBoundedJson(response);
+  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='offer_id,offer_revision,state'||row.offer_id!==offerId.toLowerCase()||!Number.isSafeInteger(row.offer_revision)||row.offer_revision<1||row.offer_revision>2147483647||!['not_submitted','pending','approved','rejected','closed_without_decision','stale_pending'].includes(row.state))throw new AccountSessionTransportUnavailable();
+  return row;
+ }catch{throw new AccountSessionTransportUnavailable();}
+}
