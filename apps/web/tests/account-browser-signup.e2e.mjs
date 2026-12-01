@@ -94,6 +94,24 @@ try{
  catch(error){console.log('CI owner preview diagnostic',JSON.stringify({statuses:previewStatuses,expectedPath:await evaluate('location.pathname.endsWith("/preview")'),headingPresent:await evaluate('!!document.querySelector("h1")')}));throw error;}
  assert.equal(await evaluate(`document.querySelector('section[aria-label="Өңделетін нұсқа"] h3')?.textContent`),title);
  assert.equal(await evaluate(`document.querySelector('section[aria-label="Жарияланған нұсқа"] p')?.textContent`),'Әлі жарияланбаған.');
+ // An unapproved draft must not become public even through the real owner UI.
+ const publishLabel='Профильді жариялау';
+ await wait(`[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===${JSON.stringify(publishLabel)}&&!b.disabled)`,'publication button available');
+ const publicationStatuses=[];
+ ws.addEventListener('message',event=>{
+  const e=JSON.parse(event.data);
+  if(e.method==='Network.responseReceived'&&e.params.response.url===origin+previewPath.replace('/kk/account/profiles/','/api/account/profiles/').replace('/preview','/publish'))
+   publicationStatuses.push(e.params.response.status);
+ });
+ for(let attempt=0;attempt<20&&!publicationStatuses.length;attempt++){
+  if(await evaluate(`[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===${JSON.stringify(publishLabel)}&&!b.disabled)`))await click(publishLabel);
+  await new Promise(r=>setTimeout(r,500));
+ }
+ await wait(`document.querySelector('section[aria-label="Жариялау"] [role=status]')?.textContent.includes('жариялауға дайын емес')`,'unapproved publication conflict shown');
+ assert.deepEqual(publicationStatuses,[409],'unapproved browser publication must be rejected once');
+ await send('Page.navigate',{url:origin+previewPath});
+ await wait('document.querySelector("h1")?.textContent==="Профильді алдын ала көру"','preview after rejected publication');
+ assert.equal(await evaluate(`document.querySelector('section[aria-label="Жарияланған нұсқа"] p')?.textContent`),'Әлі жарияланбаған.');
  await send('Page.navigate',{url:origin+'/kk/account'});
  await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Аккаунттан шығу')`,'account home returned');
  // A full document navigation can expose SSR controls before React attaches.
