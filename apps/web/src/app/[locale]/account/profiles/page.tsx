@@ -55,7 +55,8 @@ export default async function ProfilesPage({params}:{params:Promise<{locale:stri
    <ul>{profiles.map(profile=><li key={profile.id}><article>
     <h2>{profile.title||profile.slug}</h2><p>{statuses[profile.lifecycle_status]}</p>
     {profile.about&&<p>{profile.about}</p>}
-    <p>{kk?'Қызметтер':'Услуги'}: {profile.offers.length}</p>
+    <p>{kk?'Жарияланған қызметтер':'Опубликованные услуги'}: {profile.offers.length}</p>
+    {process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_OFFER_INVENTORY==='enabled'&&<Link href={'/'+locale+'/account/profiles/'+profile.id+'/offers'}>{kk?'Қызметтерді басқару':'Управление услугами'}</Link>}
     {process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILE_PREVIEW==='enabled'&&<Link href={'/'+locale+'/account/profiles/'+profile.id+'/preview'}>{kk?'Алдын ала көру':'Предпросмотр'}</Link>}
     {offerContexts.has(profile.id)&&<CreateOfferForm kk={kk} profileId={profile.id} {...offerContexts.get(profile.id)!}/>}
     {editCsrf&&<EditProfileForm kk={kk} csrf={editCsrf} profile={{id:profile.id,version:profile.version,title:profile.title,about:profile.about}}/>}
