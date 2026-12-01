@@ -2,7 +2,7 @@ import 'server-only';
 import {readAccountWebSession,authenticateAccountWebMutation}
  from './account-web-session.server';
 import {listBackendAccountSessions,revokeBackendAccountSession,
- revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
+ revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,withdrawBackendProfessionalOffer,type OfferWithdrawalAction,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
  from './account-session-transport.mjs';
 
 function config(){
@@ -178,4 +178,11 @@ export async function updateOwnProfessionalOffer(input:{cookieValue:string|undef
  const auth=authenticateAccountWebMutation(input);
  if(!auth)throw new Error('unauthorized');
  return updateBackendProfessionalOffer({...config(),accountBearer:auth.accountBearer,profileId:input.profileId,offerId:input.offerId,revision:input.revision,body:input.body});
+}
+
+/** Only authenticated same-origin account mutations may withdraw offers. */
+export async function withdrawOwnProfessionalOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;profileId:string;offerId:string;revision:number;action:OfferWithdrawalAction}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return withdrawBackendProfessionalOffer({...config(),accountBearer:auth.accountBearer,profileId:input.profileId,offerId:input.offerId,revision:input.revision,action:input.action});
 }
