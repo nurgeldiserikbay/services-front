@@ -577,3 +577,35 @@ export async function readBackendActiveSchedule({
   return row;
  }catch{throw new AccountSessionTransportUnavailable();}
 }
+
+/** Personal draft creation: strict receipt, no browser bearer forwarding. */
+export async function createBackendProfessionalOffer({baseUrl,production=true,accountBearer,profileId,definitionId,title,idempotencyKey,transport=fetch}){
+ if(![profileId,definitionId,idempotencyKey].every(x=>typeof x==='string'&&UUID.test(x))||
+    typeof title!=='string'||title.trim().length<3||title.trim().length>200||/[\u0000-\u001f\u007f]/.test(title))
+  throw new AccountSessionTransportUnavailable();
+ const id=profileId.toLowerCase(),definition=definitionId.toLowerCase(),name=title.trim();
+ try{
+  const response=await transport(endpoint(baseUrl,production,'/me/professional-profiles/'+id+'/offers'),{
+   method:'POST',headers:{...headers(accountBearer),'Content-Type':'application/json','Idempotency-Key':idempotencyKey},
+   body:JSON.stringify({definition_id:definition,title:name}),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+  });
+  if([401,403,404,409].includes(response.status)){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   return {kind:response.status===409?'conflict':'not_found'};
+  }
+  const cache=response.headers.get('cache-control')??'',length=response.headers.get('content-length');
+  if(response.status!==201||response.headers.has('content-range')||
+   !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get('content-type')??'')||
+   !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cache)||/(?:^|,)\s*(?:public|s-maxage\s*=)/i.test(cache)||
+   (length!==null&&(!/^\d+$/.test(length)||Number(length)>4096))){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   throw new AccountSessionTransportUnavailable();
+  }
+  const row=await readBoundedJson(response);
+  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='definition_id,id,professional_id,revision,status,title'||
+   typeof row.id!=='string'||!UUID.test(row.id)||row.id!==row.id.toLowerCase()||
+   row.professional_id!==id||row.definition_id!==definition||row.title!==name||row.status!=='draft'||row.revision!==1)
+   throw new AccountSessionTransportUnavailable();
+  return {kind:'created',id:row.id};
+ }catch{throw new AccountSessionTransportUnavailable();}
+}
