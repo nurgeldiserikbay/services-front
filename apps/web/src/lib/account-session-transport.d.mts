@@ -73,3 +73,6 @@ export function listBackendProfessionalOffers(options:AccountSessionTransportOpt
 export type DraftOfferEdit={title?:string;price_label?:string|null};
 export function validDraftOfferEdit(body:unknown):body is DraftOfferEdit;
 export function updateBackendProfessionalOffer(options:AccountSessionTransportOptions&{profileId:string;offerId:string;revision:number;body:DraftOfferEdit}):Promise<{kind:'updated';id:string;revision:number}|{kind:'conflict'|'not_found'}>;
+
+export type OfferWithdrawalAction='pause'|'archive';
+export function withdrawBackendProfessionalOffer(options:AccountSessionTransportOptions&{profileId:string;offerId:string;revision:number;action:OfferWithdrawalAction}):Promise<{kind:'updated';id:string;revision:number;status:'paused'|'archived'}|{kind:'conflict'|'not_found'}>;
