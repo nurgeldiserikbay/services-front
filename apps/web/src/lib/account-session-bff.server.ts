@@ -2,7 +2,7 @@ import 'server-only';
 import {readAccountWebSession,authenticateAccountWebMutation}
  from './account-web-session.server';
 import {listBackendAccountSessions,revokeBackendAccountSession,
- revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,withdrawBackendProfessionalOffer,type OfferWithdrawalAction,activateBackendProfessionalOffer,type OfferActivationAction,submitBackendOfferModeration,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
+ revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,withdrawBackendProfessionalOffer,type OfferWithdrawalAction,activateBackendProfessionalOffer,type OfferActivationAction,submitBackendOfferModeration,readBackendOfferModerationStatus,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
  from './account-session-transport.mjs';
 
 function config(){
@@ -199,4 +199,11 @@ export async function submitOwnOfferModeration(input:{cookieValue:string|undefin
  const auth=authenticateAccountWebMutation(input);
  if(!auth)throw new Error('unauthorized');
  return submitBackendOfferModeration({...config(),accountBearer:auth.accountBearer,profileId:input.profileId,offerId:input.offerId,revision:input.revision});
+}
+
+/** Owner-only moderation projection; credentials remain on the server. */
+export async function getOwnOfferModerationStatus(cookieValue:string|undefined,profileId:string,offerId:string){
+ const session=readAccountWebSession(cookieValue);
+ if(!session)throw new Error('unauthorized');
+ return readBackendOfferModerationStatus({...config(),accountBearer:session.token,profileId,offerId});
 }
