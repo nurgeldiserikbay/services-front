@@ -14,7 +14,7 @@ export default function EditOfferForm({kk,csrf,organizationId,offer}:{kk:boolean
  const changed=title.trim()!==saved.title||price.trim()!==saved.price;
  async function submit(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault();
-  if(!ready||inFlight.current||stale||offer.status!=='draft'||!changed||title.trim().length<3||title.trim().length>200||price.trim().length>160)return;
+  if(!ready||inFlight.current||stale||!['draft','paused'].includes(offer.status)||!changed||title.trim().length<3||title.trim().length>200||price.trim().length>160)return;
   const body:DraftOfferEdit={};
   if(title.trim()!==saved.title)body.title=title.trim();
   if(price.trim()!==saved.price)body.price_label=price.trim()||null;
@@ -35,7 +35,7 @@ export default function EditOfferForm({kk,csrf,organizationId,offer}:{kk:boolean
   finally{inFlight.current=false;setBusy(false);}
  }
  return <form onSubmit={submit}>
-  <h3>{kk?'Қызмет жобасын өңдеу':'Редактирование черновика услуги'}</h3>
+  <h3>{kk?'Қызметті өңдеу':'Редактирование услуги'}</h3>
   <label htmlFor={'edit-offer-title-'+offer.id}>{kk?'Қызмет атауы':'Название услуги'}</label>
   <input id={'edit-offer-title-'+offer.id} required minLength={3} maxLength={200} value={title} disabled={!ready||busy||stale} onChange={e=>setTitle(e.target.value)}/>
   <label htmlFor={'edit-offer-price-'+offer.id}>{kk?'Баға сипаттамасы':'Описание цены'}</label>
