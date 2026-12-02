@@ -21,7 +21,7 @@ function headers(token){
  if(typeof token!=='string'||!BEARER.test(token))throw new AccountSessionTransportUnavailable();
  return {Authorization:'Bearer '+token,Accept:'application/json'};
 }
-async function readBoundedJson(response){
+async function readBoundedJson(response,maxBytes=MAX_BYTES){
  if(!response.body)throw new AccountSessionTransportUnavailable();
  const reader=response.body.getReader();
  const decoder=new TextDecoder('utf-8',{fatal:true});
@@ -34,7 +34,7 @@ async function readBoundedJson(response){
    if(done){complete=true;break;}
    if(!(value instanceof Uint8Array))throw new AccountSessionTransportUnavailable();
    bytes+=value.byteLength;
-   if(bytes>MAX_BYTES)throw new AccountSessionTransportUnavailable();
+   if(bytes>maxBytes)throw new AccountSessionTransportUnavailable();
    text+=decoder.decode(value,{stream:true});
   }
   text+=decoder.decode();
@@ -697,7 +697,7 @@ export async function withdrawBackendProfessionalOffer({baseUrl,production=true,
    if(response.body)void response.body.cancel().catch(()=>{});
    throw new AccountSessionTransportUnavailable();
   }
-  const row=await readBoundedJson(response);
+  const row=await readBoundedJson(response,512);
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='id,revision,status'||row.id!==offerId.toLowerCase()||row.revision!==revision+1||row.status!==(action==='pause'?'paused':'archived'))throw new AccountSessionTransportUnavailable();
   return {kind:'updated',id:row.id,revision:row.revision,status:row.status};
  }catch{throw new AccountSessionTransportUnavailable();}
@@ -720,7 +720,7 @@ export async function activateBackendProfessionalOffer({baseUrl,production=true,
    if(response.body)void response.body.cancel().catch(()=>{});
    throw new AccountSessionTransportUnavailable();
   }
-  const row=await readBoundedJson(response);
+  const row=await readBoundedJson(response,512);
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='id,revision,status'||row.id!==offerId.toLowerCase()||row.revision!==revision+1||row.status!=='published')throw new AccountSessionTransportUnavailable();
   return {kind:'updated',id:row.id,revision:row.revision,status:row.status};
  }catch{throw new AccountSessionTransportUnavailable();}
@@ -743,7 +743,7 @@ export async function submitBackendOfferModeration({baseUrl,production=true,acco
    if(response.body)void response.body.cancel().catch(()=>{});
    throw new AccountSessionTransportUnavailable();
   }
-  const row=await readBoundedJson(response);
+  const row=await readBoundedJson(response,512);
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='case_id,offer_id,offer_revision,state'||typeof row.case_id!=='string'||!UUID.test(row.case_id)||row.offer_id!==offerId.toLowerCase()||row.offer_revision!==revision||!['triage','in_review','decision'].includes(row.state))throw new AccountSessionTransportUnavailable();
   return {kind:'submitted',receipt:row};
  }catch{throw new AccountSessionTransportUnavailable();}
@@ -762,7 +762,7 @@ export async function readBackendOfferModerationStatus({baseUrl,production=true,
    if(response.body)void response.body.cancel().catch(()=>{});
    throw new AccountSessionTransportUnavailable();
   }
-  const row=await readBoundedJson(response);
+  const row=await readBoundedJson(response,512);
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='offer_id,offer_revision,state'||row.offer_id!==offerId.toLowerCase()||!Number.isSafeInteger(row.offer_revision)||row.offer_revision<1||row.offer_revision>2147483647||!['not_submitted','pending','approved','rejected','closed_without_decision','stale_pending'].includes(row.state))throw new AccountSessionTransportUnavailable();
   return row;
  }catch{throw new AccountSessionTransportUnavailable();}
@@ -879,7 +879,7 @@ export async function withdrawBackendOrganizationOffer({baseUrl,production=true,
    if(response.body)void response.body.cancel().catch(()=>{});
    throw new AccountSessionTransportUnavailable();
   }
-  const row=await readBoundedJson(response);
+  const row=await readBoundedJson(response,512);
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='id,revision,status'||row.id!==offerId.toLowerCase()||row.revision!==revision+1||row.status!==(action==='pause'?'paused':'archived'))throw new AccountSessionTransportUnavailable();
   return {kind:'updated',id:row.id,revision:row.revision,status:row.status};
  }catch{throw new AccountSessionTransportUnavailable();}
@@ -902,7 +902,7 @@ export async function activateBackendOrganizationOffer({baseUrl,production=true,
    if(response.body)void response.body.cancel().catch(()=>{});
    throw new AccountSessionTransportUnavailable();
   }
-  const row=await readBoundedJson(response);
+  const row=await readBoundedJson(response,512);
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='id,revision,status'||row.id!==offerId.toLowerCase()||row.revision!==revision+1||row.status!=='published')throw new AccountSessionTransportUnavailable();
   return {kind:'updated',id:row.id,revision:row.revision,status:row.status};
  }catch{throw new AccountSessionTransportUnavailable();}
@@ -925,7 +925,7 @@ export async function submitBackendOrganizationOfferModeration({baseUrl,producti
    if(response.body)void response.body.cancel().catch(()=>{});
    throw new AccountSessionTransportUnavailable();
   }
-  const row=await readBoundedJson(response);
+  const row=await readBoundedJson(response,512);
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='case_id,offer_id,offer_revision,state'||typeof row.case_id!=='string'||!UUID.test(row.case_id)||row.offer_id!==offerId.toLowerCase()||row.offer_revision!==revision||!['triage','in_review','decision'].includes(row.state))throw new AccountSessionTransportUnavailable();
   return {kind:'submitted',receipt:row};
  }catch{throw new AccountSessionTransportUnavailable();}
@@ -944,7 +944,7 @@ export async function readBackendOrganizationOfferModerationStatus({baseUrl,prod
    if(response.body)void response.body.cancel().catch(()=>{});
    throw new AccountSessionTransportUnavailable();
   }
-  const row=await readBoundedJson(response);
+  const row=await readBoundedJson(response,512);
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='offer_id,offer_revision,state'||row.offer_id!==offerId.toLowerCase()||!Number.isSafeInteger(row.offer_revision)||row.offer_revision<1||row.offer_revision>2147483647||!['not_submitted','pending','approved','rejected','closed_without_decision','stale_pending'].includes(row.state))throw new AccountSessionTransportUnavailable();
   return row;
  }catch{throw new AccountSessionTransportUnavailable();}
