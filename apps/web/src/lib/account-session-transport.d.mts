@@ -94,3 +94,6 @@ export function withdrawBackendOrganizationOffer(options:AccountSessionTransport
 export function activateBackendOrganizationOffer(options:AccountSessionTransportOptions&{organizationId:string;offerId:string;revision:number;action:OfferActivationAction}):Promise<{kind:'updated';id:string;revision:number;status:'published'}|{kind:'conflict'|'not_found'}>;
 export function submitBackendOrganizationOfferModeration(options:AccountSessionTransportOptions&{organizationId:string;offerId:string;revision:number}):Promise<{kind:'submitted';receipt:OrganizationOfferModerationSubmission}|{kind:'conflict'|'not_found'}>;
 export function readBackendOrganizationOfferModerationStatus(options:AccountSessionTransportOptions&{organizationId:string;offerId:string}):Promise<OfferModerationStatus>;
+
+export type OwnOrganizationPage={items:Array<{id:string;name:string;status:'draft'|'active'}>;next_cursor:string|null};
+export function listBackendOrganizations(options:AccountSessionTransportOptions&{cursor?:string|null}):Promise<OwnOrganizationPage>;
