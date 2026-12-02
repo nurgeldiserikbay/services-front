@@ -34,7 +34,7 @@ export default function ActivateOfferButton({kk,csrf,organizationId,offer}:{kk:b
   {!confirm&&!locked&&<button type="button" disabled={!ready||busy} onClick={()=>setConfirm(true)}>{label}</button>}
   {confirm&&<div role="group" aria-label={kk?'Әрекетті растау':'Подтверждение действия'}>
    <p>{action==='publish'?(kk?'Қызметті жариялайсыз ба?':'Опубликовать услугу?'):(kk?'Қызметті қайта белсендіресіз бе?':'Возобновить услугу?')}</p>
-   <p>{kk?'Қызметтің осы нұсқасы мақұлдануы қажет. Клиенттерге көрінуі үшін профиль де жарияланған болуы тиіс.':'Необходимо одобрение этой версии услуги. Для видимости клиентам профиль также должен быть опубликован.'}</p>
+   <p>{kk?'Қызметтің осы нұсқасы мақұлдануы қажет. Клиенттерге көрінуі үшін компания белсенді болуы тиіс.':'Необходимо одобрение этой версии услуги. Для видимости клиентам компания должна быть активна.'}</p>
    <button type="button" disabled={busy||locked} onClick={submit}>{kk?'Растау':'Подтвердить'}</button>
    <button type="button" disabled={busy} onClick={()=>setConfirm(false)}>{kk?'Бас тарту':'Отмена'}</button>
   </div>}
