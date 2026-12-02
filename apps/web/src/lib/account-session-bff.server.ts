@@ -1,5 +1,5 @@
 import 'server-only';
-import {createBackendOrganizationOffer,listBackendOrganizationOffers,updateBackendOrganizationOffer,withdrawBackendOrganizationOffer,activateBackendOrganizationOffer,submitBackendOrganizationOfferModeration,readBackendOrganizationOfferModerationStatus} from './account-session-transport.mjs';
+import {listBackendOrganizations,createBackendOrganizationOffer,listBackendOrganizationOffers,updateBackendOrganizationOffer,withdrawBackendOrganizationOffer,activateBackendOrganizationOffer,submitBackendOrganizationOfferModeration,readBackendOrganizationOfferModerationStatus} from './account-session-transport.mjs';
 
 import {readAccountWebSession,authenticateAccountWebMutation}
  from './account-web-session.server';
@@ -256,4 +256,10 @@ export async function getOwnOrganizationOfferModerationStatus(cookieValue:string
  const session=readAccountWebSession(cookieValue);
  if(!session)throw new Error('unauthorized');
  return readBackendOrganizationOfferModerationStatus({...config(),accountBearer:session.token,organizationId,offerId});
+}
+
+export async function getOwnOrganizations(cookieValue:string|undefined,cursor:string|null=null){
+ const cookie=readAccountWebSession(cookieValue);
+ if(!cookie)throw new Error('unauthorized');
+ return listBackendOrganizations({...config(),accountBearer:cookie.token,cursor});
 }
