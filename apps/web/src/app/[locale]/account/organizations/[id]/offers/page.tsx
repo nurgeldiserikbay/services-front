@@ -14,10 +14,10 @@ export const dynamic='force-dynamic';
 export const revalidate=0;
 export const runtime='nodejs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-export default async function OffersPage({params,searchParams}:{params:Promise<{locale:string;id:string}>;searchParams:Promise<{cursor?:string|string[]}>}){
+export default async function OffersPage({params,searchParams}:{params:Promise<{locale:string;id:string}>;searchParams:Promise<{cursor?:string|string[];profession?:string|string[]}>}){
  const {locale,id}=await params;
- const {cursor}=await searchParams;
- if(!isLocale(locale)||!uuid.test(id)||(cursor!==undefined&&(typeof cursor!=='string'||!uuid.test(cursor)))||
+ const {cursor,profession}=await searchParams;
+ if(!isLocale(locale)||!uuid.test(id)||(profession!==undefined&&(typeof profession!=='string'||!uuid.test(profession)))||(cursor!==undefined&&(typeof cursor!=='string'||!uuid.test(cursor)))||
   process.env.SERVICES_WEB_ENABLE_ACCOUNT_SESSION_BFF!=='enabled'||
   process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFERS!=='enabled'||
   process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFER_INVENTORY!=='enabled')notFound();
@@ -37,18 +37,15 @@ export default async function OffersPage({params,searchParams}:{params:Promise<{
   }
  }
  const kk=locale==='kk';
- let definitions:ProfessionOption[]=[];
- if(process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFER_CREATION==='enabled'){
+ let definitions:ProfessionOption[]=[],professions:ProfessionOption[]=[];
+ const creationEnabled=process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFER_CREATION==='enabled';
+ let taxonomyUnavailable=false;
+ if(creationEnabled){
   try{
-   const professions=await getPublicProfessions();
-   const unique=new Map<string,ProfessionOption>();
-   // Bounded taxonomy loading. Fail closed rather than invent categories.
-   for(let offset=0;offset<Math.min(professions.length,20);offset+=5){
-    const batches=await Promise.all(professions.slice(offset,Math.min(offset+5,20)).map(p=>getPublicServiceDefinitions(p.id)));
-    for(const batch of batches)for(const definition of batch)unique.set(definition.id,definition);
-   }
-   definitions=[...unique.values()].sort((a,b)=>a.name.localeCompare(b.name,locale));
-  }catch{/* inventory remains readable */}
+   professions=await getPublicProfessions();
+   if(profession!==undefined&&professions.some(p=>p.id===profession.toLowerCase()))
+    definitions=await getPublicServiceDefinitions(profession);
+  }catch{taxonomyUnavailable=true;}
  }
 
  const moderationLabels:Record<string,string>={
@@ -65,10 +62,22 @@ export default async function OffersPage({params,searchParams}:{params:Promise<{
  const modes={online:kk?'Онлайн':'Онлайн',at_location:kk?'Компания мекенжайында':'В компании',at_customer:kk?'Клиенттің мекенжайында':'У клиента',hybrid:kk?'Аралас':'Смешанный'};
  return <main id="main-content" className="shell">
   <header className="header"><Link className="brand" href={'/'+locale}>Services<span className="brandDot">.</span></Link>
-   <Link href={'/'+locale+'/account'}>{kk?'Аккаунтым':'Мой аккаунт'}</Link>
+   <Link href={'/'+locale+'/account/organizations'}>{kk?'Компанияларым':'Мои компании'}</Link>
   </header>
   <h1>{kk?'Компания қызметтері':'Услуги компании'}</h1>
-  {definitions.length>0&&<CreateOfferForm kk={kk} csrf={page.csrf} organizationId={id} definitions={definitions}/>}
+  {creationEnabled&&<section>
+   <form action={base} method="get">
+    <label htmlFor="corporate-profession">{kk?'Мамандық':'Профессия'}</label>
+    <select id="corporate-profession" name="profession" defaultValue={profession?.toLowerCase()??''} required>
+     <option value="">{kk?'Таңдаңыз':'Выберите'}</option>
+     {professions.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+    </select>
+    <button type="submit" disabled={!professions.length}>{kk?'Қызмет түрлерін көрсету':'Показать виды услуг'}</button>
+   </form>
+   {taxonomyUnavailable&&<p role="status">{kk?'Каталог қолжетімсіз. Кейін қайталаңыз.':'Каталог недоступен. Повторите позже.'}</p>}
+   {!taxonomyUnavailable&&profession&&definitions.length===0&&<p>{kk?'Қызмет түрлері табылмады.':'Виды услуг не найдены.'}</p>}
+  </section>}
+  {definitions.length>0&&<CreateOfferForm key={profession} kk={kk} csrf={page.csrf} organizationId={id} definitions={definitions}/>}
   {page.items.length===0?<p>{kk?'Бұл бетте қызметтер жоқ.':'На этой странице нет услуг.'}</p>:
    <ul>{page.items.map(offer=><li key={offer.id}><article>
     <h2>{offer.title}</h2>
@@ -82,8 +91,8 @@ export default async function OffersPage({params,searchParams}:{params:Promise<{
     {process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFER_WITHDRAWAL==='enabled'&&offer.status!=='archived'&&<WithdrawOfferButton key={offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} organizationId={id} offer={offer}/>}
    </article></li>)}</ul>}
   <nav aria-label={kk?'Қызметтер беттері':'Страницы услуг'}>
-   {cursor&&<Link href={base}>{kk?'Бірінші бет':'Первая страница'}</Link>}
-   {page.next_cursor&&<Link href={base+'?cursor='+encodeURIComponent(page.next_cursor)}>{kk?'Келесі бет':'Следующая страница'}</Link>}
+   {cursor&&<Link href={base+(profession?'?profession='+encodeURIComponent(profession):'')}>{kk?'Бірінші бет':'Первая страница'}</Link>}
+   {page.next_cursor&&<Link href={base+'?cursor='+encodeURIComponent(page.next_cursor)+(profession?'&profession='+encodeURIComponent(profession):'')}>{kk?'Келесі бет':'Следующая страница'}</Link>}
   </nav>
  </main>;
 }
