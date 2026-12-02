@@ -22,7 +22,7 @@ export default function SubmitOfferModerationButton({kk,csrf,profileId,offer}:{k
    });
    if(response.status===200){
     const row:unknown=await response.json();
-    if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='case_id,code,offer_id,offer_revision,state'||!('code' in row)||row.code!=='SUBMITTED'||!('case_id' in row)||typeof row.case_id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.case_id)||!('offer_id' in row)||row.offer_id!==offer.id||!('offer_revision' in row)||row.offer_revision!==offer.revision||!('state' in row)||(row.state!=='triage'&&row.state!=='decision'))throw Error('Unconfirmed submission');
+    if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='case_id,code,offer_id,offer_revision,state'||!('code' in row)||row.code!=='SUBMITTED'||!('case_id' in row)||typeof row.case_id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(row.case_id)||!('offer_id' in row)||row.offer_id!==offer.id||!('offer_revision' in row)||row.offer_revision!==offer.revision||!('state' in row)||(row.state!=='triage'&&row.state!=='in_review'&&row.state!=='decision'))throw Error('Unconfirmed submission');
     setMessage(kk?'Қызмет модерацияға жіберілді.':'Услуга отправлена на модерацию.');setLocked(true);router.refresh();
    }else if(response.status===409){
     setLocked(true);setMessage(kk?'Өтінім бар немесе қызмет күйі өзгерген. Бетті жаңартыңыз.':'Заявка уже существует или состояние услуги изменилось. Обновите страницу.');
