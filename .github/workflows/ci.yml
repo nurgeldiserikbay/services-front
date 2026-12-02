@@ -358,7 +358,7 @@ jobs:
         run: node apps/web/tests/private-bff-otp-bootstrap.e2e.mjs
       - name: Verify enabled private BFF still rejects missing and forged sessions
         id: enabled_private_denial_e2e
-        run: node apps/web/tests/private-bff-enabled-denial.e2e.mjs
+        run: CORPORATE_CSRF_TEST_KEY_FILE="$RUNNER_TEMP/services-private-bff-account-key" node apps/web/tests/private-bff-enabled-denial.e2e.mjs
       - name: Verify isolated account OTP bootstrap stays CSRF-bound and verify disabled
         id: account_otp_bootstrap_e2e
         run: node apps/web/tests/account-otp-bootstrap-live-http.e2e.mjs
