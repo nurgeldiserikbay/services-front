@@ -313,3 +313,8 @@ The frontend run completed the pinned-backend PostgreSQL migration, private admi
 
 ### 2026-11-29 — explicit signup integration baseline
 CI pins `c99ab6309206d0a2c5b83cc8fbe44712c6dacce5` (backend PR #493). Signup consent versions `ci-terms-v1` and `ci-privacy-v1` are synthetic fixtures only, not approved legal documents. Production signup remains disabled. Private HTTP test must prove OTP, consent, identity and session persistence; browser acceptance remains separate.
+
+### 2026-12-02 — corporate offer integration candidate (unverified)
+- Candidate backend SHA `1d3458c6fd7f27c7b0b47875fdfcb016c7f83213`; prior CI baseline `c99ab6309206d0a2c5b83cc8fbe44712c6dacce5`. Candidate includes organization inventory, offer lifecycle, moderation evidence migrations and HTTP tests. No green CI evidence is asserted.
+- Disposable CI enables organization inventory, creation, editing, moderation status/intake, withdrawal and activation only on the isolated test stack. Production defaults remain off.
+- New live HTTP gate checks committed draft creation, idempotent replay, exact revision edit, unapproved publication denial and membership revocation. Browser interaction, full cross-repo approval/publication, staging and security sign-off remain open.
