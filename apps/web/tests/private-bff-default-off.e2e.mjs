@@ -6,7 +6,12 @@ import {randomBytes,randomUUID} from 'node:crypto';
 const base=process.env.WEB_BASE_URL??'http://127.0.0.1:3000';
 const id=randomUUID();
 const fakeCookie='account_session='+randomBytes(24).toString('base64url');
+const corporate='/api/account/organizations/'+id+'/offers';
+const offer=corporate+'/'+randomUUID();
 const cases=[
+  {label:'corporate create',path:corporate,method:'POST'},
+  {label:'corporate edit',path:offer,method:'PATCH'},
+  ...['submit-moderation','publish','resume','pause','archive'].map(action=>({label:'corporate '+action,path:offer+'/'+action,method:'POST'})),
   {label:'guest status',path:`/api/guest-requests/${id}/status`,method:'GET'},
   {label:'guest OTP bootstrap',path:'/api/guest-requests/challenges/start',method:'GET'},
   {label:'guest OTP start',path:'/api/guest-requests/challenges/start',method:'POST'},
@@ -24,9 +29,9 @@ for(const check of cases){
       headers:{
         'Sec-Fetch-Site':'same-origin',
         ...(withCookie?{Cookie:fakeCookie}:{}),
-        ...(check.method==='POST'?{'Content-Type':'application/json'}:{}),
+        ...(check.method!=='GET'?{'Content-Type':'application/json'}:{}),
       },
-      ...(check.method==='POST'?{body:'{}'}:{}),
+      ...(check.method!=='GET'?{body:'{}'}:{}),
       redirect:'manual',
       signal:AbortSignal.timeout(8000),
     });
