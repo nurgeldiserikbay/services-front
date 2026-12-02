@@ -85,3 +85,12 @@ export function submitBackendOfferModeration(options:AccountSessionTransportOpti
 
 export type OfferModerationStatus={offer_id:string;offer_revision:number;state:'not_submitted'|'pending'|'approved'|'rejected'|'closed_without_decision'|'stale_pending'};
 export function readBackendOfferModerationStatus(options:AccountSessionTransportOptions&{profileId:string;offerId:string}):Promise<OfferModerationStatus>;
+
+export type OrganizationOfferModerationSubmission=Omit<OfferModerationSubmission,'state'>&{state:'triage'|'in_review'|'decision'};
+export function createBackendOrganizationOffer(options:AccountSessionTransportOptions&{organizationId:string;definitionId:string;title:string;idempotencyKey:string}):Promise<{kind:'created';id:string}|{kind:'conflict'|'not_found'}>;
+export function listBackendOrganizationOffers(options:AccountSessionTransportOptions&{organizationId:string;cursor?:string|null}):Promise<OwnProfessionalOfferPage>;
+export function updateBackendOrganizationOffer(options:AccountSessionTransportOptions&{organizationId:string;offerId:string;revision:number;body:DraftOfferEdit}):Promise<{kind:'updated';id:string;revision:number}|{kind:'conflict'|'not_found'}>;
+export function withdrawBackendOrganizationOffer(options:AccountSessionTransportOptions&{organizationId:string;offerId:string;revision:number;action:OfferWithdrawalAction}):Promise<{kind:'updated';id:string;revision:number;status:'paused'|'archived'}|{kind:'conflict'|'not_found'}>;
+export function activateBackendOrganizationOffer(options:AccountSessionTransportOptions&{organizationId:string;offerId:string;revision:number;action:OfferActivationAction}):Promise<{kind:'updated';id:string;revision:number;status:'published'}|{kind:'conflict'|'not_found'}>;
+export function submitBackendOrganizationOfferModeration(options:AccountSessionTransportOptions&{organizationId:string;offerId:string;revision:number}):Promise<{kind:'submitted';receipt:OrganizationOfferModerationSubmission}|{kind:'conflict'|'not_found'}>;
+export function readBackendOrganizationOfferModerationStatus(options:AccountSessionTransportOptions&{organizationId:string;offerId:string}):Promise<OfferModerationStatus>;
