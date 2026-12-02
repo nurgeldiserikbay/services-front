@@ -34,7 +34,7 @@ test('status rejects cross-offer and malformed projections',async()=>{
 });
 test('both transports fail closed for unsafe responses and invalid routes',async()=>{
  for(const [fn,row,code] of [[submitBackendOrganizationOfferModeration,receipt,201],[readBackendOrganizationOfferModerationStatus,statusRow,200]]){
-  for(const headers of [{'cache-control':'public, no-store'},{'cache-control':'private'},{'content-type':'text/html'},{'content-range':'bytes 0-10/20'},{'content-length':'9999'}])await assert.rejects(fn({...options,transport:async()=>response(row,code,headers)}),AccountSessionTransportUnavailable);
+  for(const headers of [{'cache-control':'public, no-store'},{'cache-control':'private'},{'content-type':'text/html'},{'content-range':'bytes 0-10/20'},{'content-length':'99999'}])await assert.rejects(fn({...options,transport:async()=>response(row,code,headers)}),AccountSessionTransportUnavailable);
   await assert.rejects(fn({...options,transport:async()=>new Response(null,{status:302})}),AccountSessionTransportUnavailable);
   let calls=0;await assert.rejects(fn({...options,offerId:'bad',transport:async()=>{calls++;return response(row,code);}}),AccountSessionTransportUnavailable);assert.equal(calls,0);
  }
