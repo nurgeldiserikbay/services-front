@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import {createHmac,randomBytes,randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {sealAccountWebSession} from '../src/lib/account-web-session-core.mjs';
+
+// Real HTTP and PostgreSQL, restricted to disposable CI. No production login.
+assert.equal(process.env.CI,'true');
+const database=new URL(process.env.DATABASE_URL??'');
+assert.equal(database.hostname,'127.0.0.1');
+assert.equal(database.pathname,'/services_test');
+const {Client}=createRequire(new URL('../../../services-back/package.json',import.meta.url))('pg');
+const db=new Client({connectionString:database.href});
+const webKey=Buffer.from((await readFile(join(process.env.RUNNER_TEMP,'services-private-bff-account-key'),'utf8')).trim(),'base64');
+const hmac=Buffer.from(process.env.ACCOUNT_SESSION_HMAC_KEY??'','base64');
+assert.equal(webKey.length,32);assert.equal(hmac.length,32);
+const base=process.env.PRIVATE_BFF_TEST_BASE_URL??'http://127.0.0.1:3001';
+const token=randomBytes(32).toString('base64url'),sealed=sealAccountWebSession(webKey,token,600);
+const user=randomUUID(),person=randomUUID(),session=randomUUID(),org=randomUUID(),member=randomUUID(),definition=randomUUID();
+const title='Corporate CI '+randomUUID(),key=randomUUID();
+const hash=createHmac('sha256',hmac).update('services-session:v1\0').update(token).digest('hex');
+const root='/api/account/organizations/'+org+'/offers';
+const page='/ru/account/organizations/'+org+'/offers';
+const request=(path,method='GET',body,extra={})=>fetch(new URL(path,base),{
+ method,redirect:'manual',signal:AbortSignal.timeout(15000),
+ headers:{Cookie:'__Host-services_account_web='+sealed.cookie,Origin:'https://services.example.test','Sec-Fetch-Site':'same-origin','x-services-csrf':sealed.csrf,...(body===undefined?{}:{'Content-Type':'application/json'}),...extra},
+ ...(body===undefined?{}:{body:JSON.stringify(body)}),
+});
+let offer=null;
+await db.connect();
+try{
+ await db.query('INSERT INTO users(id) VALUES($1)',[user]);
+ await db.query('INSERT INTO persons(id,user_id) VALUES($1,$2)',[person,user]);
+ await db.query("INSERT INTO sessions(id,user_id,token_hash,family_id,expires_at) VALUES($1,$2,$3,$4,now()+interval '15 minutes')",[session,user,hash,randomUUID()]);
+ await db.query("INSERT INTO organizations(id,owner_person_id,slug,name,status) VALUES($1,$2,$3,$4,'ACTIVE')",[org,person,org,title]);
+ await db.query("INSERT INTO organization_members(id,organization_id,user_id,role) VALUES($1,$2,$3,'OWNER')",[member,org,user]);
+ await db.query('INSERT INTO service_definitions(id,code,name) VALUES($1,$2,$2)',[definition,definition]);
+ const list=await request('/ru/account/organizations');
+ assert.equal(list.status,200);
+ assert.ok((await list.text()).includes(title));
+ const create=()=>request(root,'POST',{definition_id:definition,title},{'Idempotency-Key':key});
+ const denied=await request(root,'POST',{definition_id:definition,title},{'Idempotency-Key':key,'x-services-csrf':'invalid'});
+ assert.equal(denied.status,404);
+ const first=await create();assert.equal(first.status,201);
+ const receipt=await first.json();assert.equal(receipt.code,'CREATED');offer=receipt.id;
+ const replay=await create();assert.equal(replay.status,201);assert.deepEqual(await replay.json(),receipt);
+ assert.deepEqual((await db.query('SELECT organization_id::text,professional_id,status::text,revision FROM service_offers WHERE id=$1',[offer])).rows,[{organization_id:org,professional_id:null,status:'DRAFT',revision:1}]);
+ const inventory=await request(page);assert.equal(inventory.status,200);
+ const html=await inventory.text();assert.ok(html.includes(title)&&!html.includes(token));
+ const edit=await request(root+'/'+offer,'PATCH',{title:title+' edited'},{'If-Match':'"1"'});
+ assert.equal(edit.status,200);assert.deepEqual(await edit.json(),{code:'UPDATED',id:offer,revision:2});
+ assert.equal((await request(root+'/'+offer+'/publish','POST',{}, {'If-Match':'"2"'})).status,409);
+ await db.query('UPDATE organization_members SET revoked_at=now() WHERE id=$1',[member]);
+ assert.equal((await request(page)).status,404);
+ assert.equal((await request(root+'/'+offer,'PATCH',{title:'denied'},{'If-Match':'"2"'})).status,404);
+ assert.deepEqual((await db.query('SELECT title,revision FROM service_offers WHERE id=$1',[offer])).rows,[{title:title+' edited',revision:2}]);
+ console.log('Corporate live BFF creation, replay, edit, publication denial and membership revocation PASS');
+}finally{
+ try{
+  await db.query('DELETE FROM idempotency_records WHERE actor_scope=$1',['org-offer-create:'+user]);
+  await db.query('DELETE FROM service_offers WHERE organization_id=$1',[org]);
+  await db.query('DELETE FROM organization_members WHERE organization_id=$1',[org]);
+  await db.query('DELETE FROM organizations WHERE id=$1',[org]);
+  await db.query('DELETE FROM service_definitions WHERE id=$1',[definition]);
+  await db.query('DELETE FROM sessions WHERE id=$1',[session]);
+  await db.query('DELETE FROM persons WHERE id=$1',[person]);
+  await db.query('DELETE FROM users WHERE id=$1',[user]);
+ }finally{await db.end();}
+}
