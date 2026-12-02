@@ -3,7 +3,8 @@ import {spawn} from 'node:child_process';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,randomUUID} from 'node:crypto';
+import {createRequire} from 'node:module';
 assert.equal(process.env.CI,'true');
 const profile=await mkdtemp(join(tmpdir(),'services-account-chrome-'));
 const browser=spawn(process.env.CHROME_BIN??'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
@@ -112,6 +113,51 @@ try{
  await send('Page.navigate',{url:origin+previewPath});
  await wait('document.querySelector("h1")?.textContent==="Профильді алдын ала көру"','preview after rejected publication');
  assert.equal(await evaluate(`document.querySelector('section[aria-label="Жарияланған нұсқа"] p')?.textContent`),'Әлі жарияланбаған.');
+ // Approval fixture is restricted to the disposable CI database.
+ const database=new URL(process.env.DATABASE_URL??'');
+ assert.equal(database.hostname,'127.0.0.1');
+ assert.equal(database.pathname,'/services_test');
+ const requireBackend=createRequire(new URL('../../../services-back/package.json',import.meta.url));
+ const {Client}=requireBackend('pg');
+ const db=new Client({connectionString:process.env.DATABASE_URL});
+ const profileId=previewPath.split('/')[4];
+ const reviewer=randomUUID(),staff=randomUUID(),moderationCase=randomUUID(),approval=randomUUID();
+ await db.connect();
+ let slug;
+ try{
+  await db.query('BEGIN');
+  const result=await db.query("SELECT id,slug,version,profession_id FROM professional_profiles WHERE id=$1 AND title=$2 AND status='DRAFT'",[profileId,title]);
+  assert.equal(result.rowCount,1);
+  const row=result.rows[0];slug=row.slug;
+  assert.equal(row.profession_id,profession);
+  const definition='10000000-0000-4000-8000-000000000004';
+  await db.query('INSERT INTO profession_services(profession_id,service_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[profession,definition]);
+  await db.query("INSERT INTO service_offers(id,definition_id,professional_id,title,status,delivery_mode,contacts) VALUES($1,$2,$3,$4,'PUBLISHED','online','{}'::jsonb)",[randomUUID(),definition,profileId,title+' service']);
+  await db.query('INSERT INTO users(id) VALUES($1)',[reviewer]);
+  await db.query("INSERT INTO platform_admin_staff(id,user_id,role) VALUES($1,$2,'admin')",[staff,reviewer]);
+  await db.query("INSERT INTO platform_moderation_cases(id,resource_scope,subject_kind,state) VALUES($1,$2,'professional','closed')",[moderationCase,'professional:'+profileId]);
+  await db.query("INSERT INTO professional_moderation_decisions(id,case_id,profile_id,profile_version,actor_staff_id,decision) VALUES($1,$2,$3,$4,$5,'APPROVE')",[approval,moderationCase,profileId,row.version,staff]);
+  await db.query('COMMIT');
+  await send('Page.navigate',{url:origin+previewPath});
+  await wait('document.querySelector("h1")?.textContent==="Профильді алдын ала көру"','approved profile preview');
+  for(let attempt=0;attempt<20&&publicationStatuses.length===1;attempt++){
+   if(await evaluate(`[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===${JSON.stringify(publishLabel)}&&!b.disabled)`))await click(publishLabel);
+   await new Promise(r=>setTimeout(r,500));
+  }
+  await wait(`document.querySelector('section[aria-label="Жарияланған нұсқа"] h3')?.textContent===${JSON.stringify(title)}`,'published revision visible');
+  assert.deepEqual(publicationStatuses,[409,201],'only approved version published');
+  const state=await db.query('SELECT status,version,published_version FROM professional_profiles WHERE id=$1',[profileId]);
+  assert.equal(state.rows[0].status,'PUBLISHED');
+  assert.equal(state.rows[0].version,state.rows[0].published_version);
+  assert.equal(state.rows[0].version,row.version+1);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM professional_published_revisions WHERE profile_id=$1',[profileId])).rows[0].n,1);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM professional_publication_audit WHERE profile_id=$1',[profileId])).rows[0].n,1);
+ }catch(error){await db.query('ROLLBACK').catch(()=>{});throw error;}finally{await db.end();}
+ for(const locale of ['kk','ru']){
+  const page=await fetch('http://127.0.0.1:3000/'+locale+'/professionals/'+slug,{signal:AbortSignal.timeout(10000)});
+  assert.equal(page.status,200);
+  assert.ok((await page.text()).includes(title),'approved profile public in '+locale);
+ }
  await send('Page.navigate',{url:origin+'/kk/account'});
  await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Аккаунттан шығу')`,'account home returned');
  // A full document navigation can expose SSR controls before React attaches.
