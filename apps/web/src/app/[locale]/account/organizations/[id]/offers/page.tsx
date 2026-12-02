@@ -85,10 +85,10 @@ export default async function OffersPage({params,searchParams}:{params:Promise<{
     {offer.price_label!==null&&<p>{offer.price_label}</p>}
     <p>{kk?'Нұсқа':'Версия'}: {offer.revision}</p>
     {moderationEnabled&&moderation.has(offer.id)&&<p>{kk?'Модерация':'Модерация'}: {moderationLabels[moderation.get(offer.id)??'unavailable']}</p>}
-    {process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFER_EDITING==='enabled'&&offer.status==='draft'&&moderationEnabled&&['not_submitted','rejected','closed_without_decision','approved'].includes(moderation.get(offer.id)??'')&&<EditOfferForm key={offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} organizationId={id} offer={offer}/>}
+    {process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFER_EDITING==='enabled'&&(offer.status==='draft'||offer.status==='paused')&&moderationEnabled&&['not_submitted','rejected','closed_without_decision','approved'].includes(moderation.get(offer.id)??'')&&<EditOfferForm key={offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} organizationId={id} offer={offer}/>}
     {process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFER_MODERATION_INTAKE==='enabled'&&(offer.status==='draft'||offer.status==='paused')&&(moderationEnabled&&moderation.get(offer.id)==='not_submitted')&&<SubmitOfferModerationButton key={'moderation:'+offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} organizationId={id} offer={offer}/>}
     {process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFER_ACTIVATION==='enabled'&&(offer.status==='draft'||offer.status==='paused')&&(moderationEnabled&&moderation.get(offer.id)==='approved')&&<ActivateOfferButton key={'activate:'+offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} organizationId={id} offer={offer}/>}
-    {process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFER_WITHDRAWAL==='enabled'&&offer.status!=='archived'&&<WithdrawOfferButton key={offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} organizationId={id} offer={offer}/>}
+    {process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFER_WITHDRAWAL==='enabled'&&offer.status!=='archived'&&(offer.status==='published'||(moderationEnabled&&['not_submitted','rejected','closed_without_decision','approved'].includes(moderation.get(offer.id)??'')))&&<WithdrawOfferButton key={offer.id+':'+offer.revision} kk={kk} csrf={page.csrf} organizationId={id} offer={offer}/>}
    </article></li>)}</ul>}
   <nav aria-label={kk?'Қызметтер беттері':'Страницы услуг'}>
    {cursor&&<Link href={base+(profession?'?profession='+encodeURIComponent(profession):'')}>{kk?'Бірінші бет':'Первая страница'}</Link>}
