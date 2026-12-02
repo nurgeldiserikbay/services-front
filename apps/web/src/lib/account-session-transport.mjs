@@ -672,7 +672,7 @@ export async function updateBackendProfessionalOffer({baseUrl,production=true,ac
   }
   const row=await readBoundedJson(response);
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='definition_id,delivery_mode,id,price_label,revision,status,title'||
-    row.id!==offerId.toLowerCase()||row.revision!==revision+1||row.status!=='draft'||typeof row.definition_id!=='string'||!UUID.test(row.definition_id)||
+    row.id!==offerId.toLowerCase()||row.revision!==revision+1||!['draft','paused'].includes(row.status)||typeof row.definition_id!=='string'||!UUID.test(row.definition_id)||
     typeof row.title!=='string'||row.title.length>200||!['online','at_location','at_customer','hybrid'].includes(row.delivery_mode)||
     !(row.price_label===null||(typeof row.price_label==='string'&&row.price_label.length<=160))||
     (Object.hasOwn(edit,'title')&&row.title!==edit.title)||(Object.hasOwn(edit,'price_label')&&row.price_label!==edit.price_label))throw new AccountSessionTransportUnavailable();
