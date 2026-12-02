@@ -52,7 +52,12 @@ try{
  assert.equal(edit.status,200);assert.deepEqual(await edit.json(),{code:'UPDATED',id:offer,revision:2});
  assert.equal((await request(root+'/'+offer+'/publish','POST',{}, {'If-Match':'"2"'})).status,409);
  await db.query('UPDATE organization_members SET revoked_at=now() WHERE id=$1',[member]);
- assert.equal((await request(page)).status,404);
+ const revokedPage=await request(page);
+ // Next.js streamed notFound may retain HTTP 200; verify rendered denial and no private content.
+ assert.ok([200,404].includes(revokedPage.status));
+ const revokedHtml=await revokedPage.text();
+ assert.ok(!revokedHtml.includes(title)&&!revokedHtml.includes(offer)&&!revokedHtml.includes(token),'revoked membership must not render private offer data');
+ assert.match(revokedHtml,/noindex|NEXT_HTTP_ERROR_FALLBACK;404/i,'revoked page must carry not-found evidence');
  assert.equal((await request(root+'/'+offer,'PATCH',{title:'denied'},{'If-Match':'"2"'})).status,404);
  assert.deepEqual((await db.query('SELECT title,revision FROM service_offers WHERE id=$1',[offer])).rows,[{title:title+' edited',revision:2}]);
  console.log('Corporate live BFF creation, replay, edit, publication denial and membership revocation PASS');
