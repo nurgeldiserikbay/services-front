@@ -322,3 +322,8 @@ CI pins `c99ab6309206d0a2c5b83cc8fbe44712c6dacce5` (backend PR #493). Signup con
 ### 2026-12-02 — personal offer lifecycle compatibility candidate (CI pending)
 - Integration candidate `83320ee332253013177ab11dbf9458e46c825e81` supersedes `1d3458c6fd7f27c7b0b47875fdfcb016c7f83213`. Includes personal offer in-review submission replay, closed revision resubmission conflict, paused edit, moderation/obligation edit guard and archive guard with regression tests.
 - Frontend requires known moderation status before showing edit, archive or activation controls. Backend remains authoritative. No production flag changes or staging acceptance. Require successful typecheck, migrations, backend and frontend CI and live E2E before accepting this candidate.
+
+### 2026-12-03 — green backend integration candidate
+- Backend candidate `9d282c249653762ddf758a17d5a3d64c4018626b` passed [Backend foundation CI #46950343418](https://github.com/nurgeldiserikbay/services-back/actions/runs/46950343418). Supersedes `83320ee332253013177ab11dbf9458e46c825e81`.
+- [Frontend CI #46946670577](https://github.com/nurgeldiserikbay/services-front/actions/runs/46946670577) passed on the preceding pinned backend; [Admin CI #46950692913](https://github.com/nurgeldiserikbay/services-admin/actions/runs/46950692913) passed separately. These results do not establish cross-repository acceptance on the new pin.
+- Require a fresh frontend CI run against the new immutable SHA, including live BFF/PostgreSQL journeys. Production flags remain unchanged; staging, full moderation browser acceptance and deployment remain open.
