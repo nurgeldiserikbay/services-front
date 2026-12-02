@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {join} from 'node:path';
 import {sealAccountWebSession} from '../src/lib/account-web-session-core.mjs';
+import {exerciseRegisteredCreateChromeRetry} from './helpers/registered-customer-create-chrome.mjs';
 
 // Real HTTP and PostgreSQL, restricted to disposable CI. No production login.
 assert.equal(process.env.CI,'true');
@@ -51,7 +52,24 @@ try{
  const edit=await request(root+'/'+offer,'PATCH',{title:title+' edited'},{'If-Match':'"1"'});
  assert.equal(edit.status,200);assert.deepEqual(await edit.json(),{code:'UPDATED',id:offer,revision:2});
  assert.equal((await request(root+'/'+offer+'/publish','POST',{}, {'If-Match':'"2"'})).status,409);
- await db.query('UPDATE organization_members SET revoked_at=now() WHERE id=$1',[member]);
+ // Real Chrome uses the same signed HttpOnly cookie before and after revocation.
+ await exerciseRegisteredCreateChromeRetry({base,offer,sealedCookie:sealed.cookie,scheduleScenario:async({send,evaluate,pause})=>{
+  await send('Page.navigate',{url:new URL(page,base).href});
+  let authorized=false;
+  for(let i=0;i<120;i++){
+   try{authorized=await evaluate(`document.readyState==='complete'&&document.body.innerText.includes(${JSON.stringify(title+' edited')})&&!!document.getElementById(${JSON.stringify('edit-offer-title-'+offer)})`);}catch{}
+   if(authorized)break;await pause(100);
+  }
+  assert.equal(authorized,true,'authorized browser must render edited offer and edit control');
+  await db.query('UPDATE organization_members SET revoked_at=now() WHERE id=$1',[member]);
+  await send('Page.reload',{ignoreCache:true});
+  let concealed=false;
+  for(let i=0;i<120;i++){
+   try{concealed=await evaluate(`document.readyState==='complete'&&!!document.body&&!document.body.innerText.includes(${JSON.stringify(title)})&&!document.getElementById(${JSON.stringify('edit-offer-title-'+offer)})&&!!document.querySelector('meta[name="robots"][content*="noindex"]')`);}catch{}
+   if(concealed)break;await pause(100);
+  }
+  assert.equal(concealed,true,'revoked browser must conceal offer and edit control');
+ }});
  const revokedPage=await request(page);
  // Next.js streamed notFound may retain HTTP 200; verify rendered denial and no private content.
  assert.ok([200,404].includes(revokedPage.status));
