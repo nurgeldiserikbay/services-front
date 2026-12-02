@@ -744,7 +744,7 @@ export async function submitBackendOfferModeration({baseUrl,production=true,acco
    throw new AccountSessionTransportUnavailable();
   }
   const row=await readBoundedJson(response);
-  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='case_id,offer_id,offer_revision,state'||typeof row.case_id!=='string'||!UUID.test(row.case_id)||row.offer_id!==offerId.toLowerCase()||row.offer_revision!==revision||!['triage','decision'].includes(row.state))throw new AccountSessionTransportUnavailable();
+  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='case_id,offer_id,offer_revision,state'||typeof row.case_id!=='string'||!UUID.test(row.case_id)||row.offer_id!==offerId.toLowerCase()||row.offer_revision!==revision||!['triage','in_review','decision'].includes(row.state))throw new AccountSessionTransportUnavailable();
   return {kind:'submitted',receipt:row};
  }catch{throw new AccountSessionTransportUnavailable();}
 }
