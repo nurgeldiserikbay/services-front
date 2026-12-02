@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {sealAccountWebSession} from '../src/lib/account-web-session-core.mjs';
 import {randomBytes,randomUUID} from 'node:crypto';
 
 // Run against a separate production Next.js instance with private flags
@@ -80,3 +82,30 @@ for(const [method,path] of [['POST',corporate],['PATCH',item],...['submit-modera
  }
 }
 console.log('Corporate BFF rejects anonymous, forged and cross-site mutation requests');
+
+ // A genuine encrypted fixture cookie, but deliberately no live backend bearer.
+ // Correct CSRF must reach body validation; incorrect CSRF must stop earlier.
+ const keyPath=process.env.CORPORATE_CSRF_TEST_KEY_FILE;
+ assert.ok(keyPath,'isolated CI session key file required');
+ const key=Buffer.from(readFileSync(keyPath,'utf8').trim(),'base64');
+ const issued=sealAccountWebSession(key,randomBytes(32).toString('base64url'),300);
+ const cookie='__Host-services_account_web='+issued.cookie;
+ for(const [method,path] of [['POST',corporate],['PATCH',item],...['submit-moderation','publish','resume','pause','archive'].map(action=>['POST',item+'/'+action])]){
+  for(const [proof,origin,site,expected] of [
+   [undefined,'https://services.example.test','same-origin',404],
+   [csrf,'https://services.example.test','same-origin',404],
+   [issued.csrf,'https://untrusted.example.test','cross-site',404],
+   [issued.csrf,'https://services.example.test','same-origin',400],
+  ]){
+   const response=await fetch(new URL(path,base),{
+    method,redirect:'manual',signal:AbortSignal.timeout(8000),
+    headers:{Cookie:cookie,Origin:origin,'Sec-Fetch-Site':site,'Content-Type':'application/json','If-Match':'"1"','Idempotency-Key':randomUUID(),...(proof?{'x-services-csrf':proof}:{})},
+    body:'{"invalid":true}',
+   });
+   assert.equal(response.status,expected,'valid sealed session must still require CSRF and valid body');
+   assert.match(response.headers.get('cache-control')??'',/no-store/i);
+   assert.deepEqual(await response.json(),{code:expected===400?'INVALID_REQUEST':'UNAVAILABLE'});
+   assert.equal(response.headers.get('set-cookie'),null);
+  }
+ }
+ console.log('Corporate CSRF boundary verified with a sealed fixture session');
