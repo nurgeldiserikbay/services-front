@@ -318,3 +318,7 @@ CI pins `c99ab6309206d0a2c5b83cc8fbe44712c6dacce5` (backend PR #493). Signup con
 - Candidate backend SHA `1d3458c6fd7f27c7b0b47875fdfcb016c7f83213`; prior CI baseline `c99ab6309206d0a2c5b83cc8fbe44712c6dacce5`. Candidate includes organization inventory, offer lifecycle, moderation evidence migrations and HTTP tests. No green CI evidence is asserted.
 - Disposable CI enables organization inventory, creation, editing, moderation status/intake, withdrawal and activation only on the isolated test stack. Production defaults remain off.
 - New live HTTP gate checks committed draft creation, idempotent replay, exact revision edit, unapproved publication denial and membership revocation. Browser interaction, full cross-repo approval/publication, staging and security sign-off remain open.
+
+### 2026-12-02 — personal offer lifecycle compatibility candidate (CI pending)
+- Integration candidate `83320ee332253013177ab11dbf9458e46c825e81` supersedes `1d3458c6fd7f27c7b0b47875fdfcb016c7f83213`. Includes personal offer in-review submission replay, closed revision resubmission conflict, paused edit, moderation/obligation edit guard and archive guard with regression tests.
+- Frontend requires known moderation status before showing edit, archive or activation controls. Backend remains authoritative. No production flag changes or staging acceptance. Require successful typecheck, migrations, backend and frontend CI and live E2E before accepting this candidate.
