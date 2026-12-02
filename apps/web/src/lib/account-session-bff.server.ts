@@ -1,4 +1,6 @@
 import 'server-only';
+import {createBackendOrganizationOffer,listBackendOrganizationOffers,updateBackendOrganizationOffer,withdrawBackendOrganizationOffer,activateBackendOrganizationOffer,submitBackendOrganizationOfferModeration,readBackendOrganizationOfferModerationStatus} from './account-session-transport.mjs';
+
 import {readAccountWebSession,authenticateAccountWebMutation}
  from './account-web-session.server';
 import {listBackendAccountSessions,revokeBackendAccountSession,
@@ -206,4 +208,52 @@ export async function getOwnOfferModerationStatus(cookieValue:string|undefined,p
  const session=readAccountWebSession(cookieValue);
  if(!session)throw new Error('unauthorized');
  return readBackendOfferModerationStatus({...config(),accountBearer:session.token,profileId,offerId});
+}
+
+export async function createOwnOrganizationOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;organizationId:string;definitionId:string;title:string;idempotencyKey:string}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return createBackendOrganizationOffer({...config(),accountBearer:auth.accountBearer,organizationId:input.organizationId,definitionId:input.definitionId,title:input.title,idempotencyKey:input.idempotencyKey});
+}
+
+/** Owner inventory is revalidated against the live backend session. */
+export async function getOwnOrganizationOffers(cookieValue:string|undefined,organizationId:string,cursor:string|null=null){
+ const cookie=readAccountWebSession(cookieValue);
+ if(!cookie)throw new Error('unauthorized');
+ const page=await listBackendOrganizationOffers({...config(),accountBearer:cookie.token,organizationId,cursor});
+ return {...page,csrf:cookie.csrf};
+}
+
+export async function updateOwnOrganizationOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;organizationId:string;offerId:string;revision:number;body:DraftOfferEdit}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return updateBackendOrganizationOffer({...config(),accountBearer:auth.accountBearer,organizationId:input.organizationId,offerId:input.offerId,revision:input.revision,body:input.body});
+}
+
+/** Only authenticated same-origin account mutations may withdraw offers. */
+export async function withdrawOwnOrganizationOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;organizationId:string;offerId:string;revision:number;action:OfferWithdrawalAction}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return withdrawBackendOrganizationOffer({...config(),accountBearer:auth.accountBearer,organizationId:input.organizationId,offerId:input.offerId,revision:input.revision,action:input.action});
+}
+
+/** Only authenticated same-origin account mutations may activate offers. */
+export async function activateOwnOrganizationOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;organizationId:string;offerId:string;revision:number;action:OfferActivationAction}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return activateBackendOrganizationOffer({...config(),accountBearer:auth.accountBearer,organizationId:input.organizationId,offerId:input.offerId,revision:input.revision,action:input.action});
+}
+
+/** Owner moderation intake requires an authenticated same-origin mutation. */
+export async function submitOwnOrganizationOfferModeration(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;organizationId:string;offerId:string;revision:number}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return submitBackendOrganizationOfferModeration({...config(),accountBearer:auth.accountBearer,organizationId:input.organizationId,offerId:input.offerId,revision:input.revision});
+}
+
+/** Owner-only moderation projection; credentials remain on the server. */
+export async function getOwnOrganizationOfferModerationStatus(cookieValue:string|undefined,organizationId:string,offerId:string){
+ const session=readAccountWebSession(cookieValue);
+ if(!session)throw new Error('unauthorized');
+ return readBackendOrganizationOfferModerationStatus({...config(),accountBearer:session.token,organizationId,offerId});
 }
