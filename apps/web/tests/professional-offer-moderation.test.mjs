@@ -8,7 +8,7 @@ const statusRow={offer_id:offerId,offer_revision:7,state:'pending'};
 const response=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers:{'cache-control':'private, no-store','content-type':'application/json',...headers}});
 const route=options.baseUrl+'/me/professional-profiles/'+profileId+'/offers/'+offerId;
 test('moderation submission binds owner, exact revision and receipt',async()=>{
- for(const state of ['triage','decision']){
+ for(const state of ['triage','in_review','decision']){
   const row={...receipt,state};
   assert.deepEqual(await submitBackendOfferModeration({...options,transport:async(url,init)=>{
    assert.equal(url,route+'/submit-moderation');assert.equal(init.method,'POST');assert.equal(init.headers['If-Match'],'"7"');assert.equal(init.headers.Authorization,'Bearer '+options.accountBearer);assert.equal(init.body,'{}');assert.equal(init.cache,'no-store');assert.equal(init.redirect,'manual');assert.equal(init.credentials,'omit');assert.ok(init.signal);
