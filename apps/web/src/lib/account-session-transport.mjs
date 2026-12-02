@@ -949,3 +949,33 @@ export async function readBackendOrganizationOfferModerationStatus({baseUrl,prod
   return row;
  }catch{throw new AccountSessionTransportUnavailable();}
 }
+
+export async function listBackendOrganizations({baseUrl,production=true,accountBearer,cursor=null,transport=fetch}){
+ if((cursor!==null&&(typeof cursor!=='string'||!UUID.test(cursor))))throw new AccountSessionTransportUnavailable();
+ const before=cursor?.toLowerCase()??null;
+ try{
+  const response=await transport(endpoint(baseUrl,production,'/me/organizations')+(before?'?cursor='+before:''),{
+   method:'GET',headers:headers(accountBearer),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+  });
+  const cache=response.headers.get('cache-control')??'',length=response.headers.get('content-length');
+  if(response.status!==200||response.headers.has('content-range')||
+   !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get('content-type')??'')||
+   !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cache)||/(?:^|,)\s*(?:public|s-maxage\s*=)/i.test(cache)||
+   (length!==null&&(!/^\d+$/.test(length)||Number(length)>MAX_BYTES))){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   throw new AccountSessionTransportUnavailable();
+  }
+  const page=await readBoundedJson(response);
+  if(!page||typeof page!=='object'||Array.isArray(page)||Object.keys(page).sort().join(',')!=='items,next_cursor'||!Array.isArray(page.items)||page.items.length>20)throw new AccountSessionTransportUnavailable();
+  let previous=before;
+  for(const row of page.items){
+   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='id,name,status'||
+    typeof row.id!=='string'||!UUID.test(row.id)||row.id!==row.id.toLowerCase()||(previous!==null&&row.id<=previous)||
+    typeof row.name!=='string'||!row.name.trim()||row.name.length>200||!['draft','active'].includes(row.status))throw new AccountSessionTransportUnavailable();
+   previous=row.id;
+  }
+  if(page.next_cursor!==null&&(page.items.length!==20||page.next_cursor!==previous))throw new AccountSessionTransportUnavailable();
+  return page;
+ }catch{throw new AccountSessionTransportUnavailable();}
+}
+
