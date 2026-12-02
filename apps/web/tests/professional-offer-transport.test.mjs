@@ -19,7 +19,7 @@ test('edit sends normalized patch and revision and verifies receipt',async()=>{
  assert.deepEqual(result,{kind:'updated',id:offerId,revision:2});
 });
 test('edit rejects wrong receipt, public cache and redirect',async()=>{
- for(const bad of [{...row,id:profileId},{...row,revision:1},{...row,status:'published'},{...row,title:'Different'},{...row,price_label:'5000'},{...row,secret:'x'}])
+ for(const bad of [{...row,id:profileId},{...row,revision:1},{...row,status:'published'},{...row,status:'archived'},{...row,status:'unknown'},{...row,title:'Different'},{...row,price_label:'5000'},{...row,secret:'x'}])
   await assert.rejects(updateBackendProfessionalOffer({...options,transport:async()=>response(bad)}),AccountSessionTransportUnavailable);
  await assert.rejects(updateBackendProfessionalOffer({...options,transport:async()=>response(row,{'content-type':'application/json','cache-control':'public, no-store'})}),AccountSessionTransportUnavailable);
  await assert.rejects(updateBackendProfessionalOffer({...options,transport:async()=>new Response(null,{status:302})}),AccountSessionTransportUnavailable);
@@ -30,4 +30,12 @@ test('edit maps conflict and conceals unauthorized targets',async()=>{
 test('invalid input never reaches transport',async()=>{
  for(const patch of [{revision:0},{revision:2147483647},{offerId:'bad'},{body:{status:'published'}}])
   await assert.rejects(updateBackendProfessionalOffer({...options,...patch,transport:async()=>assert.fail('unexpected request')}),AccountSessionTransportUnavailable);
+});
+
+test('paused offer edit accepts only a matching revision and normalized receipt',async()=>{
+ const paused={...row,status:'paused'};
+ assert.deepEqual(await updateBackendProfessionalOffer({...options,transport:async()=>response(paused)}),{kind:'updated',id:offerId,revision:2});
+ for(const bad of [{...paused,revision:3},{...paused,id:profileId},{...paused,title:'Wrong title'}]){
+  await assert.rejects(updateBackendProfessionalOffer({...options,transport:async()=>response(bad)}),AccountSessionTransportUnavailable);
+ }
 });
