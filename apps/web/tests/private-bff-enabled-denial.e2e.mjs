@@ -56,3 +56,27 @@ for(const path of ['/api/seller/requests',
  assert.match(response.headers.get('cache-control')??'',/no-store/i);
 }
 console.log('Enabled private BFF routes still reject missing, forged and cross-site proofs');
+
+const corporate='/api/account/organizations/'+id+'/offers';
+const item=corporate+'/'+randomUUID();
+for(const [method,path] of [['POST',corporate],['PATCH',item],...['submit-moderation','publish','resume','pause','archive'].map(action=>['POST',item+'/'+action])]){
+ for(const cookie of fakeCookies){
+  for(const crossSite of [false,true]){
+   const response=await fetch(new URL(path,base),{
+    method,redirect:'manual',signal:AbortSignal.timeout(8000),
+    headers:{'Sec-Fetch-Site':crossSite?'cross-site':'same-origin','Origin':crossSite?'https://untrusted.example.test':'https://services.example.test',
+     'Content-Type':'application/json','x-services-csrf':csrf,'If-Match':'"1"','Idempotency-Key':randomUUID(),...(cookie?{Cookie:cookie}:{})},
+    body:'{}',
+   });
+   assert.equal(response.status,404,'corporate mutation must deny missing or forged session');
+   assert.match(response.headers.get('cache-control')??'',/no-store/i);
+   assert.match(response.headers.get('x-robots-tag')??'',/noindex/i);
+   assert.match(response.headers.get('referrer-policy')??'',/no-referrer/i);
+   assert.equal(response.headers.get('set-cookie'),null);
+   const text=await response.text();
+   assert.ok(text.length<1024&&!text.includes(forged)&&!text.includes(csrf));
+   assert.deepEqual(JSON.parse(text),{code:'UNAVAILABLE'});
+  }
+ }
+}
+console.log('Corporate BFF rejects anonymous, forged and cross-site mutation requests');
