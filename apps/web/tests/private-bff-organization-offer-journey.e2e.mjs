@@ -79,13 +79,33 @@ try{
  const advance=state=>({offer_id:offer,offer_revision:2,state});
  assert.equal((await mutate('offer-advance',advance('in_review'),{'x-services-admin-csrf':'invalid'})).status,404);
  assert.equal((await mutate('offer-advance',advance('decision'))).status,404);
- for(const state of ['in_review','decision']){
-  const response=await mutate('offer-advance',advance(state));
-  assert.equal(response.status,200,'admin transition '+state);
-  assert.deepEqual(await response.json(),{code:'ADVANCED'});
- }
- const decision=await mutate('offer-decision',{offer_id:offer,offer_revision:2,decision:'APPROVE'});
- assert.equal(decision.status,200);assert.deepEqual(await decision.json(),{code:'DECIDED'});
+ // Drive the real hydrated Admin forms; no intercepted or mocked mutation responses.
+ await exerciseRegisteredCreateChromeRetry({base:'http://localhost:3110',offer,sealedCookie:admin.sealedCookie,cookieName:'__Host-services-admin-session',scheduleScenario:async({send,evaluate,pause})=>{
+  const row=`[...document.querySelectorAll('tbody tr')].find(r=>r.querySelector('td code')?.textContent===${JSON.stringify(caseId)})`;
+  const wait=async(expression,label)=>{
+   for(let i=0;i<180;i++){try{if(await evaluate(expression))return;}catch{}await pause(100);}
+   assert.fail(label);
+  };
+  await send('Page.navigate',{url:'http://localhost:3110/moderation'});
+  for(const label of ['Тексеруді бастау','Шешім қабылдауға өткізу','Шешімді тіркеу']){
+   const form=`(${row})?.querySelector('form')`;
+   await wait(`(()=>{const f=${form};return !!f&&f.innerText.includes(${JSON.stringify(title+' edited')})&&f.querySelector('button[type=submit]')?.textContent===${JSON.stringify(label)}&&f.querySelector('button[type=submit]').disabled})()`,'verified detail and confirmation gate: '+label);
+   if(label==='Шешімді тіркеу'){
+    await wait(`(()=>{const s=(${form})?.querySelector('select');if(!s)return false;if(s.value==='APPROVE')return true;s.value='APPROVE';s.dispatchEvent(new Event('change',{bubbles:true}));return false})()`,'select approval');
+   }
+   await wait(`(()=>{const f=${form};const c=f?.querySelector('input[type=checkbox]');if(!c||c.disabled)return false;if(!c.checked)c.click();return c.checked&&!f.querySelector('button[type=submit]').disabled})()`,'confirm '+label);
+   await evaluate(`(${form}).querySelector('button[type=submit]').click()`);
+   const target=label==='Тексеруді бастау'?'in_review':label==='Шешім қабылдауға өткізу'?'decision':'closed';
+   let committed=false;
+   for(let i=0;i<120;i++){
+    const result=await db.query('SELECT state FROM platform_moderation_cases WHERE id=$1',[caseId]);
+    if(result.rows[0]?.state===target){committed=true;break;}await pause(100);
+   }
+   assert.equal(committed,true,'actual admin browser click must commit '+target);
+   await send('Page.reload',{ignoreCache:true});
+  }
+  await wait(`(()=>{const r=${row};return !!r&&r.innerText.includes('Жабылды')&&!r.querySelector('form')})()`,'closed case has no mutation controls');
+ }});
  assert.deepEqual((await db.query('SELECT status::text,revision FROM service_offers WHERE id=$1',[offer])).rows,[{status:'DRAFT',revision:2}]);
  assert.equal((await db.query('SELECT count(*)::int AS n FROM professional_offer_review_transitions WHERE case_id=$1',[caseId])).rows[0].n,2);
  assert.deepEqual((await db.query('SELECT decision,offer_revision,actor_staff_id::text FROM professional_offer_moderation_decisions WHERE case_id=$1',[caseId])).rows,[{decision:'APPROVE',offer_revision:2,actor_staff_id:admin.staff}]);
