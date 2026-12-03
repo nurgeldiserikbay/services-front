@@ -327,3 +327,8 @@ CI pins `c99ab6309206d0a2c5b83cc8fbe44712c6dacce5` (backend PR #493). Signup con
 - Backend candidate `9d282c249653762ddf758a17d5a3d64c4018626b` passed [Backend foundation CI #46950343418](https://github.com/nurgeldiserikbay/services-back/actions/runs/46950343418). Supersedes `83320ee332253013177ab11dbf9458e46c825e81`.
 - [Frontend CI #46946670577](https://github.com/nurgeldiserikbay/services-front/actions/runs/46946670577) passed on the preceding pinned backend; [Admin CI #46950692913](https://github.com/nurgeldiserikbay/services-admin/actions/runs/46950692913) passed separately. These results do not establish cross-repository acceptance on the new pin.
 - Require a fresh frontend CI run against the new immutable SHA, including live BFF/PostgreSQL journeys. Production flags remain unchanged; staging, full moderation browser acceptance and deployment remain open.
+
+### 2026-12-03 — pinned integration CI passed
+- [Frontend CI #47035429607](https://github.com/nurgeldiserikbay/services-front/actions/runs/47035429607) passed on frontend commit `6879e55a18e248aea4ce784c962dab567f906eb5` using backend pin `9d282c249653762ddf758a17d5a3d64c4018626b`.
+- Confirmed successful CI steps: security lint, typecheck, account signup/profile publication browser journey, corporate offer creation/replay/edit/publication denial/membership revocation (including Chrome inventory denial), live search-to-profile journey, and isolated schedule browser ingress setup.
+- Backend CI #46950343418 and Admin CI #46950692913 passed independently. Full three-component moderation approval-to-publication browser acceptance, staging and production rollout remain open. This is disposable CI evidence only, not production authorization or a release sign-off.
