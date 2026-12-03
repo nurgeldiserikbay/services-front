@@ -138,14 +138,16 @@ try{
   await db.query("INSERT INTO platform_moderation_cases(id,resource_scope,subject_kind,state) VALUES($1,$2,'professional','closed')",[moderationCase,'professional:'+profileId]);
   await db.query("INSERT INTO professional_moderation_decisions(id,case_id,profile_id,profile_version,actor_staff_id,decision) VALUES($1,$2,$3,$4,$5,'APPROVE')",[approval,moderationCase,profileId,row.version,staff]);
   await db.query('COMMIT');
-  await send('Page.navigate',{url:origin+previewPath});
-  await wait('document.querySelector("h1")?.textContent==="Профильді алдын ала көру"','approved profile preview');
+  // A rejected publication intentionally locks the component until a full reload.
+  // Navigating to the identical URL may preserve React state in Chrome.
+  await send('Page.reload',{ignoreCache:true});
+  await wait(`document.readyState==='complete'&&document.querySelector("h1")?.textContent==="Профильді алдын ала көру"&&[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===${JSON.stringify(publishLabel)}&&!b.disabled)`,'approved profile preview with unlocked publication control');
   for(let attempt=0;attempt<20&&publicationStatuses.length===1;attempt++){
    if(await evaluate(`[...document.querySelectorAll('button')].some(b=>b.textContent.trim()===${JSON.stringify(publishLabel)}&&!b.disabled)`))await click(publishLabel);
    await new Promise(r=>setTimeout(r,500));
   }
-  await wait(`document.querySelector('section[aria-label="Жарияланған нұсқа"] h3')?.textContent===${JSON.stringify(title)}`,'published revision visible');
   assert.deepEqual(publicationStatuses,[409,201],'only approved version published');
+  await wait(`document.querySelector('section[aria-label="Жарияланған нұсқа"] h3')?.textContent===${JSON.stringify(title)}`,'published revision visible');
   const state=await db.query('SELECT status,version,published_version FROM professional_profiles WHERE id=$1',[profileId]);
   assert.equal(state.rows[0].status,'PUBLISHED');
   assert.equal(state.rows[0].version,state.rows[0].published_version);
