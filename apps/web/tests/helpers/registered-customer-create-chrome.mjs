@@ -11,7 +11,7 @@ const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  * Only the browser's POST is mocked to deliberately simulate an uncertain
  * outcome. Separate CI E2E covers actual HTTP -> backend -> PostgreSQL writes.
  */
-export async function exerciseRegisteredCreateChromeRetry({base,offer,sealedCookie,scheduleScenario}){
+export async function exerciseRegisteredCreateChromeRetry({base,offer,sealedCookie,scheduleScenario,cookieName='__Host-services_account_web'}){
  assert.equal(process.env.CI,'true');
  const chrome=process.env.CHROME_BIN??'google-chrome';
  const dir=await mkdtemp(join(tmpdir(),'registered-form-chrome-'));
@@ -76,12 +76,12 @@ export async function exerciseRegisteredCreateChromeRetry({base,offer,sealedCook
   await send('Network.enable');
   const url=new URL('/ru/services/'+offer,base);
   const cookie=await send('Network.setCookie',{
-   name:'__Host-services_account_web',value:sealedCookie,
+   name:cookieName,value:sealedCookie,
    url:base,secure:true,httpOnly:true,sameSite:'Strict',path:'/',
   });
   assert.equal(cookie.success,true,'test-only HttpOnly cookie must be accepted by Chrome');
   const cookies=(await send('Network.getCookies',{urls:[base]})).cookies??[];
-  assert.ok(cookies.some(c=>c.name==='__Host-services_account_web'&&
+  assert.ok(cookies.some(c=>c.name===cookieName&&
    c.httpOnly&&c.secure),'cookie must remain HttpOnly and Secure');
   if(scheduleScenario){
    await scheduleScenario({send,evaluate,pause});
