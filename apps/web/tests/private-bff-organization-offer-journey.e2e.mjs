@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {join} from 'node:path';
 import {sealAccountWebSession} from '../src/lib/account-web-session-core.mjs';
+import {seedScopedAdmin} from './helpers/admin-integration-session.mjs';
 import {exerciseRegisteredCreateChromeRetry} from './helpers/registered-customer-create-chrome.mjs';
 
 // Real HTTP and PostgreSQL, restricted to disposable CI. No production login.
@@ -52,15 +53,46 @@ try{
  const edit=await request(root+'/'+offer,'PATCH',{title:title+' edited'},{'If-Match':'"1"'});
  assert.equal(edit.status,200);assert.deepEqual(await edit.json(),{code:'UPDATED',id:offer,revision:2});
  assert.equal((await request(root+'/'+offer+'/publish','POST',{}, {'If-Match':'"2"'})).status,409);
+ // Exercise real owner BFF -> admin BFF -> moderation API -> PostgreSQL.
+ const submitted=await request(root+'/'+offer+'/submit-moderation','POST',{}, {'If-Match':'"2"'});
+ assert.equal(submitted.status,200);
+ const intake=await submitted.json();
+ assert.equal(intake.code,'SUBMITTED');assert.equal(intake.state,'triage');
+ const caseId=intake.case_id;
+ assert.match(caseId,/^[0-9a-f-]{36}$/);
+ const admin=await seedScopedAdmin(db,offer);
+ const mutate=(action,body,extra={})=>fetch('http://127.0.0.1:3110/api/moderation/cases/'+caseId+'/'+action,{
+  method:'POST',headers:{...admin.headers,...extra},body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(15000),
+ });
+ const advance=state=>({offer_id:offer,offer_revision:2,state});
+ assert.equal((await mutate('offer-advance',advance('in_review'),{'x-services-admin-csrf':'invalid'})).status,404);
+ assert.equal((await mutate('offer-advance',advance('decision'))).status,404);
+ for(const state of ['in_review','decision']){
+  const response=await mutate('offer-advance',advance(state));
+  assert.equal(response.status,200,'admin transition '+state);
+  assert.deepEqual(await response.json(),{code:'ADVANCED'});
+ }
+ const decision=await mutate('offer-decision',{offer_id:offer,offer_revision:2,decision:'APPROVE'});
+ assert.equal(decision.status,200);assert.deepEqual(await decision.json(),{code:'DECIDED'});
+ assert.deepEqual((await db.query('SELECT status::text,revision FROM service_offers WHERE id=$1',[offer])).rows,[{status:'DRAFT',revision:2}]);
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM professional_offer_review_transitions WHERE case_id=$1',[caseId])).rows[0].n,2);
+ assert.deepEqual((await db.query('SELECT decision,offer_revision,actor_staff_id::text FROM professional_offer_moderation_decisions WHERE case_id=$1',[caseId])).rows,[{decision:'APPROVE',offer_revision:2,actor_staff_id:admin.staff}]);
+ await admin.revoke();
+ assert.equal((await mutate('offer-decision',{offer_id:offer,offer_revision:2,decision:'APPROVE'})).status,404);
+ const published=await request(root+'/'+offer+'/publish','POST',{}, {'If-Match':'"2"'});
+ assert.equal(published.status,200);
+ assert.deepEqual(await published.json(),{code:'UPDATED',id:offer,revision:3,status:'published'});
+ assert.deepEqual((await db.query('SELECT status::text,revision FROM service_offers WHERE id=$1',[offer])).rows,[{status:'PUBLISHED',revision:3}]);
+ console.log('Three-component corporate moderation and publication PASS');
  // Real Chrome uses the same signed HttpOnly cookie before and after revocation.
  await exerciseRegisteredCreateChromeRetry({base,offer,sealedCookie:sealed.cookie,scheduleScenario:async({send,evaluate,pause})=>{
   await send('Page.navigate',{url:new URL(page,base).href});
   let authorized=false;
   for(let i=0;i<120;i++){
-   try{authorized=await evaluate(`document.readyState==='complete'&&document.body.innerText.includes(${JSON.stringify(title+' edited')})&&!!document.getElementById(${JSON.stringify('edit-offer-title-'+offer)})`);}catch{}
+   try{authorized=await evaluate(`document.readyState==='complete'&&document.body.innerText.includes(${JSON.stringify(title+' edited')})`);}catch{}
    if(authorized)break;await pause(100);
   }
-  assert.equal(authorized,true,'authorized browser must render edited offer and edit control');
+  assert.equal(authorized,true,'authorized browser must render published offer');
   await db.query('UPDATE organization_members SET revoked_at=now() WHERE id=$1',[member]);
   await send('Page.reload',{ignoreCache:true});
   let concealed=false;
@@ -77,11 +109,14 @@ try{
  assert.ok(!revokedHtml.includes(title)&&!revokedHtml.includes(offer)&&!revokedHtml.includes(token),'revoked membership must not render private offer data');
  assert.match(revokedHtml,/noindex|NEXT_HTTP_ERROR_FALLBACK;404/i,'revoked page must carry not-found evidence');
  assert.equal((await request(root+'/'+offer,'PATCH',{title:'denied'},{'If-Match':'"2"'})).status,404);
- assert.deepEqual((await db.query('SELECT title,revision FROM service_offers WHERE id=$1',[offer])).rows,[{title:title+' edited',revision:2}]);
+ assert.deepEqual((await db.query('SELECT title,revision FROM service_offers WHERE id=$1',[offer])).rows,[{title:title+' edited',revision:3}]);
  console.log('Corporate live BFF creation, replay, edit, publication denial and membership revocation PASS');
 }finally{
  try{
   await db.query('DELETE FROM idempotency_records WHERE actor_scope=$1',['org-offer-create:'+user]);
+  // Immutable moderation evidence must not be deleted. The isolated CI database is discarded by the runner.
+  if(offer&&(await db.query('SELECT 1 FROM professional_offer_moderation_submissions WHERE offer_id=$1',[offer])).rowCount) { /* retain audit fixture until database disposal */ }
+  else {
   await db.query('DELETE FROM service_offers WHERE organization_id=$1',[org]);
   await db.query('DELETE FROM organization_members WHERE organization_id=$1',[org]);
   await db.query('DELETE FROM organizations WHERE id=$1',[org]);
@@ -89,5 +124,6 @@ try{
   await db.query('DELETE FROM sessions WHERE id=$1',[session]);
   await db.query('DELETE FROM persons WHERE id=$1',[person]);
   await db.query('DELETE FROM users WHERE id=$1',[user]);
+  }
  }finally{await db.end();}
 }
