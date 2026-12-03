@@ -5,12 +5,15 @@ import test from 'node:test';
 test('frontend CI protects the cross-repository integration journey',()=>{
  const workflow=readFileSync(new URL('../../../.github/workflows/ci.yml',import.meta.url),'utf8');
  assert.match(workflow,/^permissions:\n  contents: read$/m);
- assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length,2,'both checkouts must avoid persisted credentials');
+ assert.equal((workflow.match(/persist-credentials: false/g) ?? []).length,3,'all three checkouts must avoid persisted credentials');
  assert.match(workflow,/^    timeout-minutes: 30$/m);
  assert.match(workflow,/^concurrency:\n  group: .*github\.workflow.*github\.ref.*github\.event_name.*inputs\.backend_sha.*\n  cancel-in-progress: true$/m);
  // The full immutable checkout SHA is validated in backend-ci-pin.test.mjs.
  assert.match(workflow,/repository: nurgeldiserikbay\/services-back/);
  assert.match(workflow,/\s+path: services-back\n\s+persist-credentials: false/);
+ assert.match(workflow,/repository: nurgeldiserikbay\/services-admin\n\s+ref: [0-9a-f]{40}\n\s+path: services-admin\n\s+persist-credentials: false/);
+ assert.match(workflow,/pnpm --ignore-workspace install --frozen-lockfile/);
+ assert.match(workflow,/Verify selected admin commit SHA/);
  const gates=['pnpm lint','pnpm test','npm run db:migrate','npm run db:seed:geo','Verify pinned backend admin HTTP boundary stays private','Verify guest and seller lifecycle HTTP boundaries deny anonymous calls','pnpm typecheck','pnpm build','Verify live search-to-profile journey'];
  // Unit tests run early to fail fast; PostgreSQL-backed checks precede build/E2E.
  assert.ok(workflow.indexOf('pnpm install --frozen-lockfile')<workflow.indexOf('pnpm lint'));
