@@ -347,3 +347,9 @@ CI pins `c99ab6309206d0a2c5b83cc8fbe44712c6dacce5` (backend PR #493). Signup con
 - [Integration CI #47059960410](https://github.com/nurgeldiserikbay/services-front/actions/runs/47059960410) passed at frontend SHA `6ffc088721db8eebf301e9094fd05b76eeb57d88`, backend pin `9d282c249653762ddf758a17d5a3d64c4018626b`, admin pin `b8d2d785f46280c477656e324b891a93931f0cad`.
 - Real Chrome rendered the scoped offer detail and drove both review transitions and approval using hydrated forms. Selecting approval reset the previous confirmation; the test reconfirmed, checked persisted APPROVE and exact revision/actor in PostgreSQL, checked closed-case controls and owner publication. Negative CSRF and out-of-order transition checks remain in the HTTP path. No production flags were enabled.
 - The seeded session proves scoped current MFA authorization, not actual credential/TOTP login. Still open: live login, personal offer cross-component acceptance, corporate public search, design/runtime API reconciliation, security release review and deployment.
+
+## 2026-12-03 — current backend compatibility candidate
+
+- Candidate immutable backend SHA `12cc41a6c899c65f849cd6d7ef2a894665bb16b7` passed [Backend foundation CI #47165187375](https://github.com/nurgeldiserikbay/services-back/actions/runs/47165187375). It is 42 commits ahead of the previous pin `9d282c249653762ddf758a17d5a3d64c4018626b`.
+- Admin pin remains `b8d2d785f46280c477656e324b891a93931f0cad` (Admin foundation CI #47036699115 passed).
+- Frontend compatibility on the new pin is pending; require a passing full integration run before merging or claiming acceptance. No staging or production enablement is implied.
