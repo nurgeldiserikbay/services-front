@@ -505,6 +505,30 @@ jobs:
       - name: Verify owner profile create edit approve publish and public search in real stack
         id: professional_lifecycle_e2e
         run: node apps/web/tests/private-bff-professional-publish-search.e2e.mjs
+      - name: Start isolated pinned admin integration server
+        run: |
+          umask 077
+          openssl rand -base64 32 > "$RUNNER_TEMP/services-integration-admin-cookie-key"
+          (
+            cd services-admin
+            export SERVICES_ADMIN_COOKIE_KEY="$(cat "$RUNNER_TEMP/services-integration-admin-cookie-key")"
+            export SERVICES_BACKEND_INTERNAL_ORIGIN=https://localhost:8443
+            export SERVICES_ADMIN_ENABLE_MODERATION_BFF=enabled
+            export SERVICES_ADMIN_ENABLE_OFFER_MODERATION_ADVANCE=enabled
+            export SERVICES_ADMIN_ENABLE_OFFER_MODERATION_DECISIONS=enabled
+            pnpm --ignore-workspace start --hostname 127.0.0.1 --port 3110 > "$RUNNER_TEMP/services-integration-admin.log" 2>&1 &
+          )
+          ready=0
+          for attempt in {1..30}; do
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:3110/api/health >/dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          # Preserve the default-off backend boundary; admin has no reviewer credentials yet.
+          test "$(curl --connect-timeout 2 --max-time 5 --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:3110/api/moderation/cases)" = 404
+          for action in offer-advance offer-decision; do
+            test "$(curl --connect-timeout 2 --max-time 5 --silent -o /dev/null -w '%{http_code}' -X POST -H 'Origin: http://127.0.0.1:3110' -H 'Content-Type: application/json' --data '{}' "http://127.0.0.1:3110/api/moderation/cases/10000000-0000-4000-8000-000000000001/$action")" = 404
+          done
       - name: Verify corporate offer creation and membership revocation via live BFF and PostgreSQL
         id: corporate_offer_journey_e2e
         run: node apps/web/tests/private-bff-organization-offer-journey.e2e.mjs
