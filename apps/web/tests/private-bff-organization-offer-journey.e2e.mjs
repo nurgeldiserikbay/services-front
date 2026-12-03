@@ -66,15 +66,16 @@ try{
  assert.equal(backendQueue.status,200,'scoped MFA fixture must reach backend queue');
  const backendItems=(await backendQueue.json()).items;
  assert.ok(backendItems.some(item=>item.id===caseId&&item.subjectKind==='offer'&&item.state==='triage'),'backend must expose exact submitted case to scoped operator');
- const adminQueue=await fetch('http://127.0.0.1:3110/api/moderation/cases',{
+ const adminQueue=await fetch('http://localhost:3110/api/moderation/cases',{
   headers:{Cookie:admin.headers.Cookie,'Sec-Fetch-Site':'same-origin'},redirect:'manual',signal:AbortSignal.timeout(5000),
  });
  assert.equal(adminQueue.status,200,'sealed admin session must reach BFF queue');
  assert.deepEqual((await adminQueue.json()).items,backendItems,'BFF must preserve validated scoped queue');
 
- const mutate=(action,body,extra={})=>fetch('http://127.0.0.1:3110/api/moderation/cases/'+caseId+'/'+action,{
+ const mutate=(action,body,extra={})=>fetch('http://localhost:3110/api/moderation/cases/'+caseId+'/'+action,{
   method:'POST',headers:{...admin.headers,...extra},body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(15000),
  });
+ // Next.js canonicalizes loopback hostnames; use localhost consistently for URL and Origin.
  const advance=state=>({offer_id:offer,offer_revision:2,state});
  assert.equal((await mutate('offer-advance',advance('in_review'),{'x-services-admin-csrf':'invalid'})).status,404);
  assert.equal((await mutate('offer-advance',advance('decision'))).status,404);
