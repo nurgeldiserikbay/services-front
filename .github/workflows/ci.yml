@@ -557,6 +557,7 @@ jobs:
             export SERVICES_BACKEND_INTERNAL_ORIGIN=https://localhost:8447
             export SERVICES_ADMIN_ENABLE_MODERATION_BFF=enabled
             export SERVICES_ADMIN_ENABLE_OFFER_MODERATION_ADVANCE=enabled
+            export SERVICES_ADMIN_ENABLE_OFFER_MODERATION_DETAIL=enabled
             export SERVICES_ADMIN_ENABLE_OFFER_MODERATION_DECISIONS=enabled
             pnpm --ignore-workspace start --hostname 127.0.0.1 --port 3110 > "$RUNNER_TEMP/services-integration-admin.log" 2>&1 &
           )
