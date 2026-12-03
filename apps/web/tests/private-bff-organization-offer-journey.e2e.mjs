@@ -91,7 +91,10 @@ try{
    const form=`(${row})?.querySelector('form')`;
    await wait(`(()=>{const f=${form};return !!f&&f.innerText.includes(${JSON.stringify(title+' edited')})&&f.querySelector('button[type=submit]')?.textContent===${JSON.stringify(label)}&&f.querySelector('button[type=submit]').disabled})()`,'verified detail and confirmation gate: '+label);
    if(label==='Шешімді тіркеу'){
-    await wait(`(()=>{const s=(${form})?.querySelector('select');if(!s)return false;if(s.value==='APPROVE')return true;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'APPROVE');s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));return false})()`,'select approval');
+    // Wait for React hydration using a real checkbox interaction before
+    // choosing the decision. SSR select changes can be lost on hydration.
+    await wait(`(()=>{const f=${form};const c=f?.querySelector('input[type=checkbox]');if(!c||c.disabled)return false;if(!c.checked)c.click();return c.checked&&!f.querySelector('button[type=submit]').disabled})()`,'decision form hydrated');
+    await wait(`(()=>{const f=${form};const s=f?.querySelector('select');if(!s)return false;if(s.value==='APPROVE'&&!f.querySelector('input[type=checkbox]').checked&&f.querySelector('button[type=submit]').disabled)return true;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'APPROVE');s.dispatchEvent(new Event('change',{bubbles:true}));return false})()`,'approval selection resets prior confirmation');
    }
    await wait(`(()=>{const f=${form};const c=f?.querySelector('input[type=checkbox]');if(!c||c.disabled)return false;if(!c.checked)c.click();return c.checked&&!f.querySelector('button[type=submit]').disabled})()`,'confirm '+label);
    if(label==='Шешімді тіркеу')assert.equal(await evaluate(`(${form}).querySelector('select').value`),'APPROVE','approval must survive React confirmation render');
