@@ -61,6 +61,17 @@ try{
  const caseId=intake.case_id;
  assert.match(caseId,/^[0-9a-f-]{36}$/);
  const admin=await seedScopedAdmin(db,offer);
+ // Separate backend authority from sealed cookie and BFF presentation checks.
+ const backendQueue=await admin.readBackendQueue();
+ assert.equal(backendQueue.status,200,'scoped MFA fixture must reach backend queue');
+ const backendItems=(await backendQueue.json()).items;
+ assert.ok(backendItems.some(item=>item.id===caseId&&item.subjectKind==='offer'&&item.state==='triage'),'backend must expose exact submitted case to scoped operator');
+ const adminQueue=await fetch('http://127.0.0.1:3110/api/moderation/cases',{
+  headers:{Cookie:admin.headers.Cookie,'Sec-Fetch-Site':'same-origin'},redirect:'manual',signal:AbortSignal.timeout(5000),
+ });
+ assert.equal(adminQueue.status,200,'sealed admin session must reach BFF queue');
+ assert.deepEqual((await adminQueue.json()).items,backendItems,'BFF must preserve validated scoped queue');
+
  const mutate=(action,body,extra={})=>fetch('http://127.0.0.1:3110/api/moderation/cases/'+caseId+'/'+action,{
   method:'POST',headers:{...admin.headers,...extra},body:JSON.stringify(body),redirect:'manual',signal:AbortSignal.timeout(15000),
  });
