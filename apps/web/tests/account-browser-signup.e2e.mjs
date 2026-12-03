@@ -61,6 +61,10 @@ try{
  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',modifiers:2,windowsVirtualKeyCode:65});
  const title='CI professional '+randomBytes(4).toString('hex');
  await send('Input.insertText',{text:title});
+ const about="CI professional profile description for approved online services.";
+ const aboutSelector=selector.replace('#title-','#about-');
+ await fill(aboutSelector,about);
+ await wait(`document.querySelector(${JSON.stringify(aboutSelector)})?.value===${JSON.stringify(about)}`,'complete profile description');
  await wait(`[...document.querySelectorAll('button')].some(x=>x.textContent.trim()==='Сақтау'&&!x.disabled)`,'profile edit enabled');
  await click('Сақтау');
  await wait(`[...document.querySelectorAll('h2')].some(x=>x.textContent===${JSON.stringify(title)})`,'updated professional title');
@@ -126,10 +130,11 @@ try{
  let slug;
  try{
   await db.query('BEGIN');
-  const result=await db.query("SELECT id,slug,version,profession_id FROM professional_profiles WHERE id=$1 AND title=$2 AND status='DRAFT'",[profileId,title]);
+  const result=await db.query("SELECT id,slug,version,profession_id,about FROM professional_profiles WHERE id=$1 AND title=$2 AND status='DRAFT'",[profileId,title]);
   assert.equal(result.rowCount,1);
   const row=result.rows[0];slug=row.slug;
   assert.equal(row.profession_id,profession);
+  assert.equal(row.about,about,'publication fixture must satisfy minimum profile description');
   const definition='10000000-0000-4000-8000-000000000004';
   await db.query('INSERT INTO profession_services(profession_id,service_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[profession,definition]);
   await db.query("INSERT INTO service_offers(id,definition_id,professional_id,title,status,delivery_mode,contacts) VALUES($1,$2,$3,$4,'PUBLISHED','online','{}'::jsonb)",[randomUUID(),definition,profileId,title+' service']);
