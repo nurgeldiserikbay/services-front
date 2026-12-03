@@ -111,9 +111,11 @@ jobs:
       - name: Build pinned admin integration candidate
         working-directory: services-admin
         run: |
-          pnpm install --frozen-lockfile
-          pnpm typecheck
-          pnpm build
+          # Nested checkout must not be treated as part of the frontend pnpm workspace.
+          pnpm --ignore-workspace install --frozen-lockfile
+          test -x node_modules/.bin/tsc
+          pnpm --ignore-workspace typecheck
+          pnpm --ignore-workspace build
       - name: Audit production dependencies for high-severity vulnerabilities
         id: dependency_audit
         run: pnpm audit --prod --audit-level high
