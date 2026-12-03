@@ -505,6 +505,48 @@ jobs:
       - name: Verify owner profile create edit approve publish and public search in real stack
         id: professional_lifecycle_e2e
         run: node apps/web/tests/private-bff-professional-publish-search.e2e.mjs
+      - name: Start isolated moderation-enabled backend API
+        run: |
+          umask 077
+          openssl rand -base64 32 > "$RUNNER_TEMP/services-integration-admin-hmac-key"
+          (
+            cd services-back
+            export PORT=3111
+            export PLATFORM_ADMIN_SESSION_HMAC_KEY="$(cat "$RUNNER_TEMP/services-integration-admin-hmac-key")"
+            export SERVICES_ENABLE_PLATFORM_MODERATION_HTTP=enabled
+            export SERVICES_ENABLE_PLATFORM_OFFER_MODERATION_DETAIL_HTTP=enabled
+            export SERVICES_ENABLE_PLATFORM_OFFER_MODERATION_ADVANCE_HTTP=enabled
+            export SERVICES_ENABLE_PLATFORM_OFFER_MODERATION_DECIDE_HTTP=enabled
+            export SERVICES_ENABLE_CORPORATE_OFFER_MODERATION=enabled
+            npm start > "$RUNNER_TEMP/services-integration-moderation-back.log" 2>&1 &
+          )
+          ready=0
+          for attempt in {1..30}; do
+            if curl --connect-timeout 2 --max-time 5 --fail --silent http://127.0.0.1:3111/v1/professions >/dev/null; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          TLS_KEY="$RUNNER_TEMP/api.key" TLS_CERT="$RUNNER_TEMP/api.crt" node --input-type=module <<'NODE' &
+          import fs from 'node:fs';
+          import http from 'node:http';
+          import https from 'node:https';
+          const server=https.createServer({key:fs.readFileSync(process.env.TLS_KEY),cert:fs.readFileSync(process.env.TLS_CERT)},(req,res)=>{
+            const upstream=http.request({hostname:'127.0.0.1',port:3111,path:req.url,method:req.method,headers:{...req.headers,host:'127.0.0.1:3111'},timeout:10000},reply=>{
+              res.writeHead(reply.statusCode,reply.headers);reply.pipe(res);
+            });
+            upstream.on('timeout',()=>upstream.destroy());
+            upstream.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();});
+            req.pipe(upstream);
+          });
+          server.listen(8447,'127.0.0.1');
+          NODE
+          ready=0
+          for attempt in {1..20}; do
+            if curl --connect-timeout 2 --max-time 5 --cacert "$RUNNER_TEMP/api.crt" --fail --silent https://localhost:8447/v1/professions >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          test "$ready" = 1
+          test "$(curl --connect-timeout 2 --max-time 5 --cacert "$RUNNER_TEMP/api.crt" --silent -o /dev/null -w '%{http_code}' https://localhost:8447/v1/admin/moderation/cases)" = 401
       - name: Start isolated pinned admin integration server
         run: |
           umask 077
@@ -512,7 +554,7 @@ jobs:
           (
             cd services-admin
             export SERVICES_ADMIN_COOKIE_KEY="$(cat "$RUNNER_TEMP/services-integration-admin-cookie-key")"
-            export SERVICES_BACKEND_INTERNAL_ORIGIN=https://localhost:8443
+            export SERVICES_BACKEND_INTERNAL_ORIGIN=https://localhost:8447
             export SERVICES_ADMIN_ENABLE_MODERATION_BFF=enabled
             export SERVICES_ADMIN_ENABLE_OFFER_MODERATION_ADVANCE=enabled
             export SERVICES_ADMIN_ENABLE_OFFER_MODERATION_DECISIONS=enabled
@@ -524,7 +566,7 @@ jobs:
             sleep 2
           done
           test "$ready" = 1
-          # Preserve the default-off backend boundary; admin has no reviewer credentials yet.
+          # The separate moderation backend is enabled, but admin has no reviewer credentials yet.
           test "$(curl --connect-timeout 2 --max-time 5 --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:3110/api/moderation/cases)" = 404
           for action in offer-advance offer-decision; do
             test "$(curl --connect-timeout 2 --max-time 5 --silent -o /dev/null -w '%{http_code}' -X POST -H 'Origin: http://127.0.0.1:3110' -H 'Content-Type: application/json' --data '{}' "http://127.0.0.1:3110/api/moderation/cases/10000000-0000-4000-8000-000000000001/$action")" = 404
