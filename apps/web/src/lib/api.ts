@@ -183,7 +183,8 @@ export async function getPublicOrganization(id: string): Promise<PublicOrganizat
 }
 
 export type PublicReview={id:string;rating:number;comment:string|null;created_at:string};
-export async function getPublicSellerReviews(kind:'professional'|'organization',id:string):Promise<PublicReview[]>{
+export type PublicReviewSummary={items:PublicReview[];rating:{count:number;average:number|null}|null};
+export async function getPublicSellerReviews(kind:'professional'|'organization',id:string):Promise<PublicReviewSummary>{
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
  if(!['professional','organization'].includes(kind)||!uuid.test(id))throw new Error('Invalid seller');
  const url=getPublicApiUrl('/sellers/'+kind+'/'+id.toLowerCase()+'/reviews');
@@ -206,9 +207,9 @@ export async function getPublicSellerReviews(kind:'professional'|'organization',
  }finally{if(!complete)void reader.cancel().catch(()=>{});reader.releaseLock();}
  if(length!==null&&Number(length)!==bytes)throw new Error('Reviews unavailable');
  const payload:unknown=JSON.parse(raw);
- if(!hasObject(payload)||Object.keys(payload).join(',')!=='items'||!Array.isArray(payload.items)||payload.items.length>20)throw new Error('Invalid review response');
+ if(!hasObject(payload)||!['items','items,rating'].includes(Object.keys(payload).sort().join(','))||!Array.isArray(payload.items)||payload.items.length>20)throw new Error('Invalid review response');
  const seen=new Set<string>();
- return payload.items.map((row:unknown)=>{
+ const items=payload.items.map((row:unknown)=>{
   if(!hasObject(row)||Object.keys(row).sort().join(',')!=='comment,created_at,id,rating'||
    typeof row.id!=='string'||!uuid.test(row.id)||seen.has(row.id.toLowerCase())||
    typeof row.rating!=='number'||!Number.isInteger(row.rating)||row.rating<1||row.rating>5||
@@ -216,4 +217,11 @@ export async function getPublicSellerReviews(kind:'professional'|'organization',
    typeof row.created_at!=='string'||!Number.isFinite(Date.parse(row.created_at))||new Date(row.created_at).toISOString()!==row.created_at)throw new Error('Invalid review response');
   seen.add(row.id.toLowerCase());return {id:row.id,rating:row.rating,comment:row.comment,created_at:row.created_at};
  });
+ let rating:PublicReviewSummary['rating']=null;
+ if(Object.hasOwn(payload,'rating')){
+  const r=payload.rating;
+  if(!hasObject(r)||Object.keys(r).sort().join(',')!=='average,count'||typeof r.count!=='number'||!Number.isSafeInteger(r.count)||r.count<0||items.length!==Math.min(r.count,20)||!(r.count===0?r.average===null:typeof r.average==='number'&&Number.isFinite(r.average)&&r.average>=1&&r.average<=5))throw new Error('Invalid public rating');
+  rating={count:r.count,average:r.average as number|null};
+ }
+ return {items,rating};
 }

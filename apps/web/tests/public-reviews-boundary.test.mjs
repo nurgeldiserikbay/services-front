@@ -21,3 +21,15 @@ test('public reviews transport denies cacheable and oversized replies and overpo
  assert.match(source,/comment,created_at,id,rating/);
  assert.doesNotMatch(source,/Authorization|Cookie:|Guest-Capability/);
 });
+
+test('public rating uses authoritative aggregate with legacy fallback',()=>{
+ const source=read('lib/api.ts');
+ assert.match(source,/\['items','items,rating'\]/);
+ assert.match(source,/items.length!==Math.min\(r.count,20\)/);
+ assert.match(source,/r.count===0\?r.average===null/);
+ const component=read('components/PublicReviews.tsx');
+ assert.match(component,/SERVICES_WEB_ENABLE_PUBLIC_REVIEW_RATING==='enabled'/);
+ assert.match(component,/summary\?\.rating/);
+ assert.match(component,/rating\.count/);
+ assert.doesNotMatch(component,/\.reduce\(/);
+});
