@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validCustomerReviewBody,submitBackendCustomerReview,readBackendCustomerReviewEligibility} from '../src/lib/account-session-transport.mjs';
+import {validCustomerReviewBody,submitBackendCustomerReview,readBackendCustomerReviewEligibility,validReviewReportBody,submitBackendReviewReport} from '../src/lib/account-session-transport.mjs';
 const requestId='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222';
 const body={target:'professional',rating:5,comment:'Good'};
 const input={baseUrl:'https://backend.example/v1',accountBearer:'a'.repeat(43),requestId,body};
@@ -37,4 +37,24 @@ test('eligibility read accepts only coherent private owner projection',async()=>
  }
  await assert.rejects(readBackendCustomerReviewEligibility({...input,transport:async()=>response({target:null,state:'unavailable'},'public, no-store')}));
  for(const status of [401,404,302,503])await assert.rejects(readBackendCustomerReviewEligibility({...input,transport:async()=>new Response(null,{status})}));
+});
+
+test('review report transport only forwards enumerated reason and validates private receipt',async()=>{
+ const body={reason_code:'SPAM'},opts={...input,reviewId:requestId,body};
+ for(const invalid of [null,[],{}, {reason_code:'POLICY_COMPLIANT'},{...body,person_id:id},{get reason_code(){throw Error('getter');}}]){
+  assert.equal(validReviewReportBody(invalid),false);
+  await assert.rejects(submitBackendReviewReport({...opts,body:invalid,transport:async()=>assert.fail('must not forward')}));
+ }
+ assert.deepEqual(await submitBackendReviewReport({...opts,transport:async(url,options)=>{
+  assert.equal(url,input.baseUrl+'/account/reviews/'+requestId+'/reports');
+  assert.equal(options.headers.Authorization,'Bearer '+input.accountBearer);
+  assert.equal(options.credentials,'omit');assert.equal(options.redirect,'manual');
+  assert.deepEqual(JSON.parse(options.body),body);
+  return receipt({id,status:'submitted'});
+ }}),{kind:'submitted',id});
+ for(const [status,kind] of [[400,'invalid'],[404,'not_found'],[409,'conflict']])
+  assert.deepEqual(await submitBackendReviewReport({...opts,transport:async()=>new Response(null,{status})}),{kind});
+ for(const value of [{id,status:'hidden'},{id,status:'submitted',reporter_id:id},{id:'bad',status:'submitted'}])
+  await assert.rejects(submitBackendReviewReport({...opts,transport:async()=>receipt(value)}));
+ await assert.rejects(submitBackendReviewReport({...opts,transport:async()=>new Response(JSON.stringify({id,status:'submitted'}),{status:201,headers:{'content-type':'application/json','cache-control':'public, no-store'}})}));
 });
