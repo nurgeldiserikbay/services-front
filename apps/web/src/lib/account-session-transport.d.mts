@@ -104,3 +104,7 @@ export function submitBackendCustomerReview(input:{baseUrl:string;production?:bo
 
 export type CustomerReviewEligibility={state:'eligible'|'submitted';target:CustomerReviewBody['target']}|{state:'unavailable';target:null};
 export function readBackendCustomerReviewEligibility(options:AccountSessionTransportOptions&{requestId:string}):Promise<CustomerReviewEligibility>;
+
+export type ReviewReportBody={reason_code:'PERSONAL_DATA'|'ABUSE'|'SPAM'|'UNVERIFIED_EXPERIENCE'|'IRRELEVANT_CONTENT'};
+export function validReviewReportBody(body:unknown):body is ReviewReportBody;
+export function submitBackendReviewReport(options:AccountSessionTransportOptions&{reviewId:string;body:ReviewReportBody}):Promise<{kind:'submitted';id:string}|{kind:'invalid'|'not_found'|'conflict'}>;

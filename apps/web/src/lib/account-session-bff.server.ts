@@ -277,3 +277,11 @@ export async function getOwnReviewEligibility(cookieValue:string|undefined,reque
  if(!session)throw new Error('unauthorized');
  return readBackendCustomerReviewEligibility({...config(),accountBearer:session.token,requestId});
 }
+
+import {submitBackendReviewReport,type ReviewReportBody} from './account-session-transport.mjs';
+
+export async function submitOwnReviewReport(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;reviewId:string;body:ReviewReportBody}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return submitBackendReviewReport({...config(),accountBearer:auth.accountBearer,reviewId:input.reviewId,body:input.body});
+}
