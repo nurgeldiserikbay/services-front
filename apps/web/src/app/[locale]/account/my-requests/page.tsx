@@ -3,7 +3,7 @@ import {notFound} from 'next/navigation';
 import Link from 'next/link';
 import {isLocale} from '@/lib/i18n';
 import {ACCOUNT_WEB_COOKIE} from '@/lib/account-web-session.server';
-import {getOwnCustomerRequestPage,getActiveAccountSchedule} from '@/lib/account-session-bff.server';
+import {getOwnCustomerRequestPage,getActiveAccountSchedule,getOwnReviewEligibility} from '@/lib/account-session-bff.server';
 import {RequestMutationGate} from '@/components/RequestMutationGate';
 import {CustomerReviewAction} from '@/components/CustomerReviewAction';
 import {CustomerCompletionAction} from '@/components/CustomerCompletionAction';
@@ -62,6 +62,16 @@ export default async function CustomerRequestsPage({
   }
  }
  const canReview=process.env.SERVICES_WEB_ENABLE_CUSTOMER_REVIEWS==='enabled';
+ const autoReview=canReview&&process.env.SERVICES_WEB_ENABLE_CUSTOMER_REVIEW_ELIGIBILITY==='enabled';
+ const reviewViews=new Map<string,Awaited<ReturnType<typeof getOwnReviewEligibility>>>();
+ if(autoReview){
+  const completed=result.items.filter(item=>item.state==='completed');
+  for(let i=0;i<completed.length;i+=5){
+   await Promise.all(completed.slice(i,i+5).map(async item=>{
+    try{reviewViews.set(item.id,await getOwnReviewEligibility(cookie,item.id));}catch{/* fail closed */}
+   }));
+  }
+ }
  const canComplete=process.env.SERVICES_WEB_ENABLE_CUSTOMER_COMPLETION==='enabled';
  return <main id="main-content" className="shell">
   <header className="header">
@@ -75,7 +85,7 @@ export default async function CustomerRequestsPage({
     'Ваши заявки доступны только вашему аккаунту.'}</p>
    {result.items.length===0?<p role="status">{kk?'Тапсырыстар жоқ.':'Заказов нет.'}</p>:
     <ul className="resultList">
-     {result.items.map(item=>{const view=activeViews.get(item.id);return <li key={item.id} className="resultItem">
+     {result.items.map(item=>{const view=activeViews.get(item.id);const review=reviewViews.get(item.id);return <li key={item.id} className="resultItem">
       <strong>№ {item.id.slice(0,8)}</strong>
       <p>{LABELS[item.state]?.[kk?'kk':'ru']??item.state}</p>
       <p>{item.created_at.slice(0,16).replace('T',' ')} UTC</p>
@@ -89,7 +99,7 @@ export default async function CustomerRequestsPage({
       {canComplete&&item.state==='accepted'&&
        <CustomerCompletionAction requestId={item.id} version={item.version}
         csrf={result.csrf} locale={locale}/>}
-      {canReview&&item.state==='completed'&&<CustomerReviewAction requestId={item.id} csrf={result.csrf} locale={locale}/>}
+      {canReview&&item.state==='completed'&&(!autoReview?<CustomerReviewAction requestId={item.id} csrf={result.csrf} locale={locale}/>:review?.state==='eligible'?<CustomerReviewAction key={item.id+':'+review.target} requestId={item.id} csrf={result.csrf} locale={locale} verifiedTarget={review.target}/>:review?.state==='submitted'?<p role="status">{kk?'Пікір жіберілген.':'Отзыв уже отправлен.'}</p>:<p>{kk?'Пікір қалдыру қолжетімсіз.':'Оставить отзыв сейчас невозможно.'}</p>)}
      </RequestMutationGate>
      </li>;})}
     </ul>}

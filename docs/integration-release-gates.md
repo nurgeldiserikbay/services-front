@@ -361,3 +361,7 @@ Backend pin `c239998c5e3e7f511ebe40c96c0aed301051324f` (PR #498 concurrency CI p
 ## 2026-12-04 — public rating integration candidate
 
 Backend `09dd4215812bdd9dadc88d485bc76480515debed` merged PR #499 after green CI #47310942653. Public review aggregate is enabled only in disposable integration servers. Verify live public rating changes after publication and hiding; production remains disabled.
+
+## 2026-12-04 — review eligibility candidate
+
+Pin Backend `fbe43c4f7ee47e703af335d9d8a35532c6802c59` (PR #500, CI #47320627569 PASS). Enable eligibility only in disposable integration servers. Verify owner SSR renders authoritative seller and suppresses duplicate form after reload; actual browser click and production acceptance remain open.

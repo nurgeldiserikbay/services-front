@@ -1,3 +1,4 @@
+import {readBackendCustomerReviewEligibility} from './account-session-transport.mjs';
 import 'server-only';
 import {submitBackendCustomerReview,type CustomerReviewBody} from './account-session-transport.mjs';
 import {listBackendOrganizations,createBackendOrganizationOffer,listBackendOrganizationOffers,updateBackendOrganizationOffer,withdrawBackendOrganizationOffer,activateBackendOrganizationOffer,submitBackendOrganizationOfferModeration,readBackendOrganizationOfferModerationStatus} from './account-session-transport.mjs';
@@ -269,4 +270,10 @@ export async function submitOwnCustomerReview(input:{cookieValue:string|undefine
  const auth=authenticateAccountWebMutation(input);
  if(!auth)throw new Error('unauthorized');
  return submitBackendCustomerReview({...config(),accountBearer:auth.accountBearer,requestId:input.requestId,body:input.body});
+}
+
+export async function getOwnReviewEligibility(cookieValue:string|undefined,requestId:string){
+ const session=readAccountWebSession(cookieValue);
+ if(!session)throw new Error('unauthorized');
+ return readBackendCustomerReviewEligibility({...config(),accountBearer:session.token,requestId});
 }

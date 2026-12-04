@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validCustomerReviewBody,submitBackendCustomerReview} from '../src/lib/account-session-transport.mjs';
+import {validCustomerReviewBody,submitBackendCustomerReview,readBackendCustomerReviewEligibility} from '../src/lib/account-session-transport.mjs';
 const requestId='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222';
 const body={target:'professional',rating:5,comment:'Good'};
 const input={baseUrl:'https://backend.example/v1',accountBearer:'a'.repeat(43),requestId,body};
@@ -21,4 +21,20 @@ test('customer review denies mismatched receipts and handles conflict',async()=>
  await assert.rejects(submitBackendCustomerReview({...input,transport:async()=>receipt({id,target:'organization',status:'submitted'})}));
  await assert.rejects(submitBackendCustomerReview({...input,transport:async()=>receipt({id,target:'professional',status:'published'})}));
  assert.deepEqual(await submitBackendCustomerReview({...input,transport:async()=>new Response(null,{status:409})}),{kind:'conflict'});
+});
+
+test('eligibility read accepts only coherent private owner projection',async()=>{
+ const response=(value,cache='private, no-store')=>new Response(JSON.stringify(value),{headers:{'content-type':'application/json','cache-control':cache}});
+ for(const value of [{target:'professional',state:'eligible'},{target:'organization',state:'submitted'},{target:null,state:'unavailable'}]){
+  assert.deepEqual(await readBackendCustomerReviewEligibility({...input,transport:async(url,options)=>{
+   assert.equal(url,input.baseUrl+'/account/requests/'+requestId+'/review-eligibility');
+   assert.equal(options.method,'GET');assert.equal(options.credentials,'omit');assert.equal(options.cache,'no-store');
+   assert.equal(options.headers.Authorization,'Bearer '+input.accountBearer);return response(value);
+  }}),value);
+ }
+ for(const value of [{target:null,state:'eligible'},{target:'organization',state:'unavailable'},{target:'location',state:'eligible'},{target:'professional',state:'submitted',id}]){
+  await assert.rejects(readBackendCustomerReviewEligibility({...input,transport:async()=>response(value)}));
+ }
+ await assert.rejects(readBackendCustomerReviewEligibility({...input,transport:async()=>response({target:null,state:'unavailable'},'public, no-store')}));
+ for(const status of [401,404,302,503])await assert.rejects(readBackendCustomerReviewEligibility({...input,transport:async()=>new Response(null,{status})}));
 });

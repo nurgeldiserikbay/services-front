@@ -2,9 +2,10 @@
 import {useRef,useState,type FormEvent} from 'react';
 import {useRequestMutationGate} from './RequestMutationGate';
 type Target='professional'|'organization';
-export function CustomerReviewAction({requestId,csrf,locale}:{requestId:string;csrf:string;locale:'kk'|'ru'}){
+export function CustomerReviewAction({requestId,csrf,locale,verifiedTarget}:{requestId:string;csrf:string;locale:'kk'|'ru';verifiedTarget?:Target}){
  const kk=locale==='kk',gate=useRequestMutationGate(),sent=useRef(false);
- const [rating,setRating]=useState(0),[target,setTarget]=useState<Target|''>(''),[comment,setComment]=useState('');
+ const [rating,setRating]=useState(0),[selectedTarget,setTarget]=useState<Target|''>(''),[comment,setComment]=useState('');
+ const target=verifiedTarget??selectedTarget;
  const [status,setStatus]=useState<'idle'|'busy'|'submitted'|'rejected'|'unknown'>('idle');
  const locked=status!=='idle'||!!gate?.locked;
  async function submit(event:FormEvent<HTMLFormElement>){
@@ -25,16 +26,17 @@ export function CustomerReviewAction({requestId,csrf,locale}:{requestId:string;c
    else setStatus('unknown');
   }catch{setStatus('unknown');}
  }
+ if(status==='submitted')return <p role="status" aria-live="polite">{kk?'Пікір модерацияға жіберілді.':'Отзыв отправлен на модерацию.'}</p>;
  return <form onSubmit={submit}>
   <fieldset disabled={locked}>
    <legend>{kk?'Пікір қалдыру':'Оставить отзыв'}</legend>
-   <label>{kk?'Қызмет көрсетуші':'Исполнитель'}
+   {verifiedTarget?<p>{kk?'Қызмет көрсетуші: ':'Исполнитель: '}{verifiedTarget==='organization'?'Компания':kk?'Маман':'Специалист'}</p>:<label>{kk?'Қызмет көрсетуші':'Исполнитель'}
     <select required value={target} onChange={e=>setTarget(e.target.value as Target|'')}>
      <option value="">{kk?'Таңдаңыз':'Выберите'}</option>
      <option value="professional">{kk?'Маман':'Специалист'}</option>
      <option value="organization">{kk?'Компания':'Компания'}</option>
     </select>
-   </label>
+   </label>}
    <fieldset><legend>{kk?'Баға':'Оценка'}</legend>
     {[1,2,3,4,5].map(value=><label key={value} style={{display:'inline-block',marginInlineEnd:8}}>
      <input type="radio" name={'rating-'+requestId} value={value} checked={rating===value} onChange={()=>setRating(value)} required aria-label={value+'/5'}/>
@@ -47,6 +49,6 @@ export function CustomerReviewAction({requestId,csrf,locale}:{requestId:string;c
    <p>{kk?'Жеке деректерді жазбаңыз. Пікір модерациядан өтеді.':'Не указывайте личные данные. Отзыв проходит модерацию.'}</p>
    <button type="submit" disabled={!target||rating===0}>{kk?'Жіберу':'Отправить'}</button>
   </fieldset>
-  <p role="status" aria-live="polite">{status==='submitted'?(kk?'Пікір модерацияға жіберілді.':'Отзыв отправлен на модерацию.'):status==='rejected'?(kk?'Пікір қабылданбады. Тапсырыс пен пікір күйін тексеріңіз.':'Отзыв не принят. Проверьте заказ и статус отзыва.'):status==='unknown'?(kk?'Нәтиже белгісіз. Қайта жібермей, күйін тексеріңіз.':'Результат неизвестен. Проверьте статус перед повторной отправкой.'):status==='busy'?(kk?'Жіберілуде…':'Отправка…'):null}</p>
+  <p role="status" aria-live="polite">{status==='rejected'?(kk?'Пікір қабылданбады. Тапсырыс пен пікір күйін тексеріңіз.':'Отзыв не принят. Проверьте заказ и статус отзыва.'):status==='unknown'?(kk?'Нәтиже белгісіз. Қайта жібермей, күйін тексеріңіз.':'Результат неизвестен. Проверьте статус перед повторной отправкой.'):status==='busy'?(kk?'Жіберілуде…':'Отправка…'):null}</p>
  </form>;
 }

@@ -101,3 +101,6 @@ export function listBackendOrganizations(options:AccountSessionTransportOptions&
 export type CustomerReviewBody={target:'professional'|'organization';rating:number;comment?:string};
 export function validCustomerReviewBody(body:unknown):body is CustomerReviewBody;
 export function submitBackendCustomerReview(input:{baseUrl:string;production?:boolean;accountBearer:string;requestId:string;body:CustomerReviewBody;transport?:typeof fetch}):Promise<{kind:'submitted';id:string;target:CustomerReviewBody['target']}|{kind:'invalid'|'not_found'|'conflict'}>;
+
+export type CustomerReviewEligibility={state:'eligible'|'submitted';target:CustomerReviewBody['target']}|{state:'unavailable';target:null};
+export function readBackendCustomerReviewEligibility(options:AccountSessionTransportOptions&{requestId:string}):Promise<CustomerReviewEligibility>;
