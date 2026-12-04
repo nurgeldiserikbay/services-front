@@ -96,7 +96,9 @@ try{
   const res=await fetch(new URL('/ru/organizations/'+org,base),{redirect:'manual',signal:AbortSignal.timeout(8000)});
   assert.equal(res.status,200);return res.text();
  };
- assert.ok(!(await publicPage()).includes(comment));
+ const beforePublication=await publicPage();
+ assert.ok(!beforePublication.includes(comment));
+ assert.match(beforePublication,/Оценок пока нет/);
  const staff=randomUUID(),adminUser=randomUUID(),session=randomUUID(),grant=randomUUID();
  const adminToken=randomBytes(32).toString('base64url');
  const key=Buffer.from((await readFile(join(process.env.RUNNER_TEMP,'services-integration-admin-cookie-key'),'utf8')).trim(),'base64');
@@ -126,7 +128,10 @@ try{
  assert.equal((await decision('START_REVIEW','SUBMITTED','invalid')).status,404);
  assert.equal((await decision('START_REVIEW','SUBMITTED')).status,200,'valid admin CSRF and canonical Next.js origin must allow scoped review');
  assert.equal((await decision('PUBLISH','UNDER_REVIEW')).status,200);
- assert.ok((await publicPage()).includes(comment));
+ const publishedPage=await publicPage();
+ assert.ok(publishedPage.includes(comment));
+ assert.match(publishedPage,/5,00 \/ 5/);
+ assert.match(publishedPage,/Количество отзывов: /);
  assert.equal((await decision('HIDE','PUBLISHED')).status,200);
  assert.ok(!(await publicPage()).includes(comment));
  assert.deepEqual((await db.query('SELECT status::text FROM reviews WHERE id=$1',[review])).rows,[{status:'HIDDEN'}]);
