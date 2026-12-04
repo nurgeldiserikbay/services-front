@@ -1037,3 +1037,32 @@ export async function readBackendCustomerReviewEligibility({baseUrl,production=t
   return {state:value.state,target:value.target};
  }catch{throw new AccountSessionTransportUnavailable();}
 }
+
+const REPORT_REASONS=['PERSONAL_DATA','ABUSE','SPAM','UNVERIFIED_EXPERIENCE','IRRELEVANT_CONTENT'];
+export function validReviewReportBody(body){
+ return !!body&&typeof body==='object'&&Object.getPrototypeOf(body)===Object.prototype&&
+  Reflect.ownKeys(body).length===1&&Object.hasOwn(body,'reason_code')&&
+  Object.getOwnPropertyDescriptor(body,'reason_code')?.enumerable===true&&
+  Object.hasOwn(Object.getOwnPropertyDescriptor(body,'reason_code'),'value')&&REPORT_REASONS.includes(body.reason_code);
+}
+export async function submitBackendReviewReport({baseUrl,production=true,accountBearer,reviewId,body,transport=fetch}){
+ if(typeof reviewId!=='string'||!UUID.test(reviewId)||!validReviewReportBody(body))throw new AccountSessionTransportUnavailable();
+ try{
+  const response=await transport(endpoint(baseUrl,production,'/account/reviews/'+reviewId.toLowerCase()+'/reports'),{
+   method:'POST',headers:{...headers(accountBearer),'Content-Type':'application/json'},body:JSON.stringify(body),
+   cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+  });
+  const deny=()=>{if(response.body)void response.body.cancel().catch(()=>{});};
+  if([400,404,409].includes(response.status)){deny();return {kind:response.status===400?'invalid':response.status===404?'not_found':'conflict'};}
+  const cache=response.headers.get('cache-control')??'',length=response.headers.get('content-length');
+  if(response.status!==201||response.headers.has('content-range')||
+    !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get('content-type')??'')||
+    !/(?:^|,)\s*private\s*(?:,|$)/i.test(cache)||!/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cache)||
+    /(?:^|,)\s*(?:public|s-maxage\s*=)/i.test(cache)||
+    length!==null&&(!/^\d+$/.test(length)||Number(length)>256)){deny();throw new AccountSessionTransportUnavailable();}
+  const receipt=await readBoundedJson(response,256);
+  if(!receipt||typeof receipt!=='object'||Array.isArray(receipt)||Object.keys(receipt).sort().join(',')!=='id,status'||
+   typeof receipt.id!=='string'||!UUID.test(receipt.id)||receipt.status!=='submitted')throw new AccountSessionTransportUnavailable();
+  return {kind:'submitted',id:receipt.id};
+ }catch{throw new AccountSessionTransportUnavailable();}
+}
