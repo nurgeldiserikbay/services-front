@@ -357,3 +357,7 @@ CI pins `c99ab6309206d0a2c5b83cc8fbe44712c6dacce5` (backend PR #493). Signup con
 ## 2026-12-04 — review integration candidate
 
 Backend pin `c239998c5e3e7f511ebe40c96c0aed301051324f` (PR #498 concurrency CI passed); Admin pin `95bbe2328d476a7a70094ede3ac8ea70e95e16ad` (PR #23 CI passed). Frontend review submission and public read are merged. Review flags are enabled only in isolated CI servers; full live journey and exact merged SHA compatibility still require passing evidence. No production enablement.
+
+## 2026-12-04 — public rating integration candidate
+
+Backend `09dd4215812bdd9dadc88d485bc76480515debed` merged PR #499 after green CI #47310942653. Public review aggregate is enabled only in disposable integration servers. Verify live public rating changes after publication and hiding; production remains disabled.
