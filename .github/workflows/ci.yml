@@ -589,6 +589,9 @@ jobs:
       - name: Verify live customer inventory to confirmed completion via latest backend
         id: customer_completion_e2e
         run: node apps/web/tests/private-bff-customer-completion.e2e.mjs
+      - name: Verify live review submission moderation and public visibility
+        id: review_journey_e2e
+        run: node apps/web/tests/private-bff-review-journey.e2e.mjs
       - name: Verify live guest status scoped proof and foreign-request rejection
         id: guest_status_proof_e2e
         run: node apps/web/tests/private-bff-guest-status.e2e.mjs
