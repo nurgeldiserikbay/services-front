@@ -85,13 +85,22 @@ try{
   headers:{Cookie:cookie,Origin:'https://services.example.test','Sec-Fetch-Site':'same-origin','X-Services-CSRF':csrf,'Content-Type':'application/json'},
   body:JSON.stringify({target:'organization',rating:5,comment}),
  });
- const page=await read(cookies[0]);assert.equal(page.status,200);assert.match(await page.text(),/Оставить отзыв/);
+ const page=await read(cookies[0]);assert.equal(page.status,200);
+ const eligibleHtml=await page.text();
+ assert.match(eligibleHtml,/Оставить отзыв/);
+ assert.match(eligibleHtml,/Исполнитель: (?:<!-- -->)?Компания/);
+ assert.doesNotMatch(eligibleHtml,/<option value="professional"/);
+ assert.match(eligibleHtml,new RegExp('name="rating-'+owned[0]+'"'));
  assert.equal((await submit(cookies[1],seal[1].csrf)).status,404);
  assert.equal((await submit(cookies[0],'invalid')).status,404);
  const response=await submit();assert.equal(response.status,201);
  const receipt=await response.json();assert.equal(receipt.code,'SUBMITTED');assert.equal(receipt.target,'organization');
  const review=receipt.id;
  assert.equal((await submit()).status,409);
+ const submittedPage=await read(cookies[0]);assert.equal(submittedPage.status,200);
+ const submittedHtml=await submittedPage.text();
+ assert.match(submittedHtml,/Отзыв уже отправлен/);
+ assert.doesNotMatch(submittedHtml,new RegExp('name="rating-'+owned[0]+'"'));
  const publicPage=async()=>{
   const res=await fetch(new URL('/ru/organizations/'+org,base),{redirect:'manual',signal:AbortSignal.timeout(8000)});
   assert.equal(res.status,200);return res.text();
