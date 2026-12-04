@@ -979,3 +979,40 @@ export async function listBackendOrganizations({baseUrl,production=true,accountB
  }catch{throw new AccountSessionTransportUnavailable();}
 }
 
+
+
+export function validCustomerReviewBody(body){
+ return !!body&&typeof body==='object'&&Object.getPrototypeOf(body)===Object.prototype&&
+  ['rating,target','comment,rating,target'].includes(Object.keys(body).sort().join(','))&&
+  Reflect.ownKeys(body).length===Object.keys(body).length&&
+  Object.values(Object.getOwnPropertyDescriptors(body)).every(d=>Object.hasOwn(d,'value'))&&
+  ['professional','organization'].includes(body.target)&&Number.isInteger(body.rating)&&body.rating>=1&&body.rating<=5&&
+  (!Object.hasOwn(body,'comment')||typeof body.comment==='string'&&body.comment.length<=3000&&!/[\u0000-\u001f\u007f]/.test(body.comment));
+}
+/** Server-side only. Backend derives author and contracting seller from request. */
+export async function submitBackendCustomerReview({baseUrl,production=true,accountBearer,requestId,body,transport=fetch}){
+ if(typeof requestId!=='string'||!UUID.test(requestId)||!validCustomerReviewBody(body))throw new AccountSessionTransportUnavailable();
+ try{
+  const response=await transport(endpoint(baseUrl,production,'/account/requests/'+requestId.toLowerCase()+'/reviews'),{
+   method:'POST',headers:{...headers(accountBearer),'Content-Type':'application/json'},
+   body:JSON.stringify(body),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+  });
+  if([400,404,409].includes(response.status)){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   return {kind:response.status===400?'invalid':response.status===404?'not_found':'conflict'};
+  }
+  const cache=response.headers.get('cache-control')??'',length=response.headers.get('content-length');
+  if(response.status!==201||response.headers.has('content-range')||
+   !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get('content-type')??'')||
+   !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cache)||/(?:^|,)\s*(?:public|s-maxage\s*=)/i.test(cache)||
+   length!==null&&(!/^\d+$/.test(length)||Number(length)>512)){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   throw new AccountSessionTransportUnavailable();
+  }
+  const receipt=await readBoundedJson(response,512);
+  if(!receipt||typeof receipt!=='object'||Array.isArray(receipt)||Object.keys(receipt).sort().join(',')!=='id,status,target'||
+   typeof receipt.id!=='string'||!UUID.test(receipt.id)||receipt.target!==body.target||receipt.status!=='submitted')
+   throw new AccountSessionTransportUnavailable();
+  return {kind:'submitted',id:receipt.id,target:receipt.target};
+ }catch{throw new AccountSessionTransportUnavailable();}
+}

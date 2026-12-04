@@ -1,4 +1,5 @@
 import 'server-only';
+import {submitBackendCustomerReview,type CustomerReviewBody} from './account-session-transport.mjs';
 import {listBackendOrganizations,createBackendOrganizationOffer,listBackendOrganizationOffers,updateBackendOrganizationOffer,withdrawBackendOrganizationOffer,activateBackendOrganizationOffer,submitBackendOrganizationOfferModeration,readBackendOrganizationOfferModerationStatus} from './account-session-transport.mjs';
 
 import {readAccountWebSession,authenticateAccountWebMutation}
@@ -262,4 +263,10 @@ export async function getOwnOrganizations(cookieValue:string|undefined,cursor:st
  const cookie=readAccountWebSession(cookieValue);
  if(!cookie)throw new Error('unauthorized');
  return listBackendOrganizations({...config(),accountBearer:cookie.token,cursor});
+}
+
+export async function submitOwnCustomerReview(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;requestId:string;body:CustomerReviewBody}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return submitBackendCustomerReview({...config(),accountBearer:auth.accountBearer,requestId:input.requestId,body:input.body});
 }

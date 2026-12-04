@@ -5,6 +5,7 @@ import {isLocale} from '@/lib/i18n';
 import {ACCOUNT_WEB_COOKIE} from '@/lib/account-web-session.server';
 import {getOwnCustomerRequestPage,getActiveAccountSchedule} from '@/lib/account-session-bff.server';
 import {RequestMutationGate} from '@/components/RequestMutationGate';
+import {CustomerReviewAction} from '@/components/CustomerReviewAction';
 import {CustomerCompletionAction} from '@/components/CustomerCompletionAction';
 
 import {CustomerScheduleProposal} from '@/components/CustomerScheduleProposal';
@@ -60,6 +61,7 @@ export default async function CustomerRequestsPage({
    }));
   }
  }
+ const canReview=process.env.SERVICES_WEB_ENABLE_CUSTOMER_REVIEWS==='enabled';
  const canComplete=process.env.SERVICES_WEB_ENABLE_CUSTOMER_COMPLETION==='enabled';
  return <main id="main-content" className="shell">
   <header className="header">
@@ -87,6 +89,7 @@ export default async function CustomerRequestsPage({
       {canComplete&&item.state==='accepted'&&
        <CustomerCompletionAction requestId={item.id} version={item.version}
         csrf={result.csrf} locale={locale}/>}
+      {canReview&&item.state==='completed'&&<CustomerReviewAction requestId={item.id} csrf={result.csrf} locale={locale}/>}
      </RequestMutationGate>
      </li>;})}
     </ul>}
