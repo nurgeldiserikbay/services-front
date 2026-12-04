@@ -97,3 +97,7 @@ export function readBackendOrganizationOfferModerationStatus(options:AccountSess
 
 export type OwnOrganizationPage={items:Array<{id:string;name:string;status:'draft'|'active'}>;next_cursor:string|null};
 export function listBackendOrganizations(options:AccountSessionTransportOptions&{cursor?:string|null}):Promise<OwnOrganizationPage>;
+
+export type CustomerReviewBody={target:'professional'|'organization';rating:number;comment?:string};
+export function validCustomerReviewBody(body:unknown):body is CustomerReviewBody;
+export function submitBackendCustomerReview(input:{baseUrl:string;production?:boolean;accountBearer:string;requestId:string;body:CustomerReviewBody;transport?:typeof fetch}):Promise<{kind:'submitted';id:string;target:CustomerReviewBody['target']}|{kind:'invalid'|'not_found'|'conflict'}>;
