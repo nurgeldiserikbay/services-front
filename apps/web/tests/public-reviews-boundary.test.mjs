@@ -33,3 +33,20 @@ test('public rating uses authoritative aggregate with legacy fallback',()=>{
  assert.match(component,/rating\.count/);
  assert.doesNotMatch(component,/\.reduce\(/);
 });
+
+test('public report UI keeps session and CSRF out of server-rendered public review cards',()=>{
+ const component=read('components/PublicReviews.tsx');
+ assert.match(component,/SERVICES_WEB_ENABLE_REVIEW_REPORTS==='enabled'/);
+ assert.doesNotMatch(component,/cookies\(|readAccountWebSession|csrf|accountBearer/);
+ const action=read('components/PublicReviewReportAction.tsx');
+ assert.ok(action.includes('/api/account/review-report-session'));
+ assert.ok(action.includes('reason_code:reason'));
+ const session=read('app/api/account/review-report-session/route.ts');
+ assert.ok(session.includes("get('sec-fetch-site')!=='same-origin'"));
+ assert.ok(session.includes('await getAccountWebIdentity(cookie)'));
+ assert.ok(session.includes('{csrf:session.csrf}'));
+ const mutation=read('app/api/account/reviews/[id]/reports/route.ts');
+ assert.ok(mutation.includes('authenticateAccountWebMutation(auth)'));
+ assert.ok(mutation.includes('bytes>256'));
+ assert.ok(mutation.includes('validReviewReportBody(body)'));
+});
