@@ -1016,3 +1016,24 @@ export async function submitBackendCustomerReview({baseUrl,production=true,accou
   return {kind:'submitted',id:receipt.id,target:receipt.target};
  }catch{throw new AccountSessionTransportUnavailable();}
 }
+
+export async function readBackendCustomerReviewEligibility({baseUrl,production=true,accountBearer,requestId,transport=fetch}){
+ if(typeof requestId!=='string'||!UUID.test(requestId))throw new AccountSessionTransportUnavailable();
+ try{
+  const response=await transport(endpoint(baseUrl,production,'/account/requests/'+requestId.toLowerCase()+'/review-eligibility'),{
+   method:'GET',headers:headers(accountBearer),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+  });
+  const cache=response.headers.get('cache-control')??'',length=response.headers.get('content-length');
+  if(response.status!==200||response.headers.has('content-range')||
+   !/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get('content-type')??'')||
+   !/(?:^|,)\s*private\s*(?:,|$)/i.test(cache)||!/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cache)||/(?:^|,)\s*(?:public|s-maxage\s*=)/i.test(cache)||
+   length!==null&&(!/^\d+$/.test(length)||Number(length)>256)){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   throw new AccountSessionTransportUnavailable();
+  }
+  const value=await readBoundedJson(response,256);
+  if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).sort().join(',')!=='state,target'||
+   !(value.state==='unavailable'?value.target===null:['eligible','submitted'].includes(value.state)&&['professional','organization'].includes(value.target)))throw new AccountSessionTransportUnavailable();
+  return {state:value.state,target:value.target};
+ }catch{throw new AccountSessionTransportUnavailable();}
+}
