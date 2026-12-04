@@ -987,7 +987,7 @@ export function validCustomerReviewBody(body){
   Reflect.ownKeys(body).length===Object.keys(body).length&&
   Object.values(Object.getOwnPropertyDescriptors(body)).every(d=>Object.hasOwn(d,'value'))&&
   ['professional','organization'].includes(body.target)&&Number.isInteger(body.rating)&&body.rating>=1&&body.rating<=5&&
-  (!Object.hasOwn(body,'comment')||typeof body.comment==='string'&&body.comment.length<=3000);
+  (!Object.hasOwn(body,'comment')||typeof body.comment==='string'&&body.comment.length<=3000&&!/[\u0000-\u001f\u007f]/.test(body.comment));
 }
 /** Server-side only. Backend derives author and contracting seller from request. */
 export async function submitBackendCustomerReview({baseUrl,production=true,accountBearer,requestId,body,transport=fetch}){
