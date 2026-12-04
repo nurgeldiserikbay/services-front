@@ -365,3 +365,7 @@ Backend `09dd4215812bdd9dadc88d485bc76480515debed` merged PR #499 after green CI
 ## 2026-12-04 — review eligibility candidate
 
 Pin Backend `fbe43c4f7ee47e703af335d9d8a35532c6802c59` (PR #500, CI #47320627569 PASS). Enable eligibility only in disposable integration servers. Verify owner SSR renders authoritative seller and suppresses duplicate form after reload; actual browser click and production acceptance remain open.
+
+## 2026-12-04 — moderation reason integration candidate
+
+Backend `7df38dff670181072ef2c61798eb77f496428210` (PR #502 CI #47326797056 PASS); Admin `b5657245bf6b0bedd7371de53d2647955723ac29` (PR #24 CI #47328103759 PASS). Require reasons in isolated CI moderation services only. Verify HTTP rejection for missing/incompatible reasons, actual public visibility transitions and persisted audit reason codes. Browser click, appeals, production rollout remain open.
