@@ -3,6 +3,7 @@ import {notFound} from 'next/navigation';
 import type {Metadata} from 'next';
 import {getPublicOrganization,PublicResourceNotFound} from '@/lib/api';
 import {dictionary,isLocale} from '@/lib/i18n';
+import {PublicReviews} from '@/components/PublicReviews';
 import {PublicOffers} from '@/components/PublicOffers';
 
 type Params={params:Promise<{locale:string;id:string}>};
@@ -33,6 +34,7 @@ export default async function OrganizationPage({params}:Params){
         <p className="intro">{t.publicOnlyNotice}</p>
       </section>
       <PublicOffers locale={locale} offers={organization.offers}/>
+      <PublicReviews locale={locale} kind="organization" id={organization.id}/>
     </> : <div role="alert" className="message">
       <p>{t.profileUnavailable}</p>
       <a className="retrySearch" href={`/${locale}/organizations/${encodeURIComponent(id)}`}>{t.retryDetail}</a>
