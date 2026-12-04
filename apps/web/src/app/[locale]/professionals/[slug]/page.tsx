@@ -3,6 +3,7 @@ import {notFound} from 'next/navigation';
 import type {Metadata} from 'next';
 import {getPublicProfessional,PublicResourceNotFound} from '@/lib/api';
 import {dictionary,isLocale} from '@/lib/i18n';
+import {PublicReviews} from '@/components/PublicReviews';
 import {PublicOffers} from '@/components/PublicOffers';
 
 type Params={params:Promise<{locale:string;slug:string}>};
@@ -34,6 +35,7 @@ export default async function ProfessionalPage({params}:Params) {
         <p className="intro">{t.publicOnlyNotice}</p>
       </section>
       <PublicOffers locale={locale} offers={profile.offers}/>
+      <PublicReviews locale={locale} kind="professional" id={profile.id}/>
     </> : <div role="alert" className="message">
       <p>{t.profileUnavailable}</p>
       <a className="retrySearch" href={`/${locale}/professionals/${encodeURIComponent(slug)}`}>{t.retryDetail}</a>

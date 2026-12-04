@@ -181,3 +181,39 @@ export async function getPublicOrganization(id: string): Promise<PublicOrganizat
   }
   return {id, slug:value.slug, name:value.name, status:'active', offers:value.offers};
 }
+
+export type PublicReview={id:string;rating:number;comment:string|null;created_at:string};
+export async function getPublicSellerReviews(kind:'professional'|'organization',id:string):Promise<PublicReview[]>{
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+ if(!['professional','organization'].includes(kind)||!uuid.test(id))throw new Error('Invalid seller');
+ const url=getPublicApiUrl('/sellers/'+kind+'/'+id.toLowerCase()+'/reviews');
+ if(url.username||url.password||url.search||url.hash)throw new Error('Invalid public API URL');
+ const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',headers:{Accept:'application/json'},signal:AbortSignal.timeout(5000)});
+ const cache=response.headers.get('cache-control')??'',length=response.headers.get('content-length');
+ if(response.status!==200||response.headers.has('content-range')||!/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cache)||/(?:^|,)\s*(?:public|s-maxage\s*=)/i.test(cache)||
+ !/^application\/json(?:\s*;|\s*$)/i.test(response.headers.get('content-type')??'')||!response.body||
+ length!==null&&(!/^\d+$/.test(length)||Number(length)>400000)){
+  if(response.body)void response.body.cancel().catch(()=>{});
+  throw new Error('Reviews unavailable');
+ }
+ const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+ let raw='',bytes=0,complete=false;
+ try{
+  while(true){const {done,value}=await reader.read();if(done){complete=true;break;}
+   bytes+=value.byteLength;if(bytes>400000)throw new Error('Reviews unavailable');
+   raw+=decoder.decode(value,{stream:true});}
+  raw+=decoder.decode();
+ }finally{if(!complete)void reader.cancel().catch(()=>{});reader.releaseLock();}
+ if(length!==null&&Number(length)!==bytes)throw new Error('Reviews unavailable');
+ const payload:unknown=JSON.parse(raw);
+ if(!hasObject(payload)||Object.keys(payload).join(',')!=='items'||!Array.isArray(payload.items)||payload.items.length>20)throw new Error('Invalid review response');
+ const seen=new Set<string>();
+ return payload.items.map((row:unknown)=>{
+  if(!hasObject(row)||Object.keys(row).sort().join(',')!=='comment,created_at,id,rating'||
+   typeof row.id!=='string'||!uuid.test(row.id)||seen.has(row.id.toLowerCase())||
+   typeof row.rating!=='number'||!Number.isInteger(row.rating)||row.rating<1||row.rating>5||
+   !(row.comment===null||typeof row.comment==='string'&&row.comment.length<=3000)||
+   typeof row.created_at!=='string'||!Number.isFinite(Date.parse(row.created_at))||new Date(row.created_at).toISOString()!==row.created_at)throw new Error('Invalid review response');
+  seen.add(row.id.toLowerCase());return {id:row.id,rating:row.rating,comment:row.comment,created_at:row.created_at};
+ });
+}
