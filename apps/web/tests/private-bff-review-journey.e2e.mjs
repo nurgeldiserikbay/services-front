@@ -130,7 +130,7 @@ try{
  assert.equal((await decision('PUBLISH','UNDER_REVIEW')).status,200);
  const publishedPage=await publicPage();
  assert.ok(publishedPage.includes(comment));
- assert.match(publishedPage,/5,00 \/ 5/);
+ assert.match(publishedPage,/<strong>5,00(?:<!-- -->)? \/ 5<\/strong>/,'server rendered aggregate rating');
  assert.match(publishedPage,/Количество отзывов: /);
  assert.equal((await decision('HIDE','PUBLISHED')).status,200);
  assert.ok(!(await publicPage()).includes(comment));
