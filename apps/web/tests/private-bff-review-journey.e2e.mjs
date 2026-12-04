@@ -126,27 +126,33 @@ try{
  const adminCookie='__Host-services-admin-session='+sealed;
  const adminCsrf=createHmac('sha256',key).update('services-admin-moderation-csrf:v1\0').update(sealed).digest('hex');
  const adminBase='http://localhost:3110';
- const decision=(action,expected_state,csrf=adminCsrf)=>fetch('http://127.0.0.1:3110/api/moderation/reviews/'+review+'/decision',{
+ const decision=(action,expected_state,csrf=adminCsrf,reason_code)=>fetch('http://127.0.0.1:3110/api/moderation/reviews/'+review+'/decision',{
   method:'POST',redirect:'manual',signal:AbortSignal.timeout(8000),
   headers:{Cookie:adminCookie,Origin:adminBase,'Sec-Fetch-Site':'same-origin','Content-Type':'application/json','x-services-admin-csrf':csrf},
-  body:JSON.stringify({action,expected_state}),
+  body:JSON.stringify({action,expected_state,...(reason_code===undefined?{}:{reason_code})}),
  });
  const adminPage=await fetch(adminBase+'/moderation',{headers:{Cookie:adminCookie},signal:AbortSignal.timeout(8000)});
  assert.equal(adminPage.status,200);
  const html=await adminPage.text();assert.ok(html.includes(comment));assert.ok(!html.includes(adminToken));
  assert.equal((await decision('START_REVIEW','SUBMITTED','invalid')).status,404);
  assert.equal((await decision('START_REVIEW','SUBMITTED')).status,200,'valid admin CSRF and canonical Next.js origin must allow scoped review');
- assert.equal((await decision('PUBLISH','UNDER_REVIEW')).status,200);
+ assert.equal((await decision('PUBLISH','UNDER_REVIEW')).status,400);
+ assert.equal((await decision('PUBLISH','UNDER_REVIEW',adminCsrf,'SPAM')).status,400);
+ assert.equal((await decision('PUBLISH','UNDER_REVIEW',adminCsrf,'POLICY_COMPLIANT')).status,200);
  const publishedPage=await publicPage();
  assert.ok(publishedPage.includes(comment));
  assert.match(publishedPage,/<strong>5,00(?:<!-- -->)? \/ 5<\/strong>/,'server rendered aggregate rating');
  assert.match(publishedPage,/Количество отзывов: /);
- assert.equal((await decision('HIDE','PUBLISHED')).status,200);
+ assert.equal((await decision('HIDE','PUBLISHED')).status,400);
+ assert.equal((await decision('HIDE','PUBLISHED',adminCsrf,'POLICY_COMPLIANT')).status,400);
+ assert.equal((await decision('HIDE','PUBLISHED',adminCsrf,'SPAM')).status,200);
  assert.ok(!(await publicPage()).includes(comment));
  assert.deepEqual((await db.query('SELECT status::text FROM reviews WHERE id=$1',[review])).rows,[{status:'HIDDEN'}]);
- assert.equal((await db.query('SELECT id FROM review_moderation_events WHERE review_id=$1',[review])).rowCount,3);
+ const audit=(await db.query('SELECT to_state::text,reason_code FROM review_moderation_events WHERE review_id=$1',[review])).rows;
+ assert.equal(audit.length,3);
+ assert.deepEqual(Object.fromEntries(audit.map(row=>[row.to_state,row.reason_code])),{UNDER_REVIEW:null,PUBLISHED:'POLICY_COMPLIANT',HIDDEN:'SPAM'});
  await db.query('UPDATE platform_admin_sessions SET revoked_at=now() WHERE id=$1',[session]);
- assert.equal((await decision('HIDE','PUBLISHED')).status,503);
+ assert.equal((await decision('HIDE','PUBLISHED',adminCsrf,'SPAM')).status,503);
  console.log('Live review submission, admin moderation and public visibility PASS');
 }finally{
  // Immutable audit evidence and its fixture references remain in disposable CI DB.
