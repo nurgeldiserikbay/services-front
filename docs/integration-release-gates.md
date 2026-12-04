@@ -353,3 +353,7 @@ CI pins `c99ab6309206d0a2c5b83cc8fbe44712c6dacce5` (backend PR #493). Signup con
 - Candidate immutable backend SHA `12cc41a6c899c65f849cd6d7ef2a894665bb16b7` passed [Backend foundation CI #47165187375](https://github.com/nurgeldiserikbay/services-back/actions/runs/47165187375). It is 42 commits ahead of the previous pin `9d282c249653762ddf758a17d5a3d64c4018626b`.
 - Admin pin remains `b8d2d785f46280c477656e324b891a93931f0cad` (Admin foundation CI #47036699115 passed).
 - Frontend compatibility on the new pin is pending; require a passing full integration run before merging or claiming acceptance. No staging or production enablement is implied.
+
+## 2026-12-04 — review integration candidate
+
+Backend pin `c239998c5e3e7f511ebe40c96c0aed301051324f` (PR #498 concurrency CI passed); Admin pin `95bbe2328d476a7a70094ede3ac8ea70e95e16ad` (PR #23 CI passed). Frontend review submission and public read are merged. Review flags are enabled only in isolated CI servers; full live journey and exact merged SHA compatibility still require passing evidence. No production enablement.
