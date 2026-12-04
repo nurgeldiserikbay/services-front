@@ -6,16 +6,41 @@ import {tmpdir} from 'node:os';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 assert.equal(process.env.CI,'true');
-const profile=await mkdtemp(join(tmpdir(),'services-account-chrome-'));
-const browser=spawn(process.env.CHROME_BIN??'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+let profile,browser;
+async function cleanupBrowser(){
+ if(browser&&browser.exitCode===null&&browser.signalCode===null){
+  const exited=new Promise(resolve=>browser.once('exit',resolve));
+  browser.kill();await Promise.race([exited,new Promise(resolve=>setTimeout(resolve,2000))]);
+  if(browser.exitCode===null&&browser.signalCode===null)browser.kill('SIGKILL');
+ }
+ if(profile)await rm(profile,{recursive:true,force:true,maxRetries:3}).catch(()=>{});
+ browser=undefined;profile=undefined;
+}
+async function startBrowser(){
+ for(let attempt=1;attempt<=2;attempt++){
+  profile=await mkdtemp(join(tmpdir(),'services-account-chrome-'));
+  let spawnFailed=false;
+  browser=spawn(process.env.CHROME_BIN??'google-chrome',['--headless=new','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
+  browser.once('error',()=>{spawnFailed=true;});
+  for(let i=0;i<300&&!spawnFailed&&browser.exitCode===null&&browser.signalCode===null;i++){
+   try{
+    const port=Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);
+    if(Number.isInteger(port)&&port>0&&port<=65535){
+     const res=await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(1000)});
+     if(res.ok){const targets=await res.json();const page=targets.find(x=>x.type==='page'&&typeof x.webSocketDebuggerUrl==='string');if(page)return page.webSocketDebuggerUrl;}
+    }
+   }catch{/* wait only for browser startup */}
+   await new Promise(resolve=>setTimeout(resolve,100));
+  }
+  console.log('CI Chrome startup attempt',attempt,'exit',browser.exitCode,'signal',browser.signalCode,'spawnFailed',spawnFailed);
+  await cleanupBrowser();
+ }
+ throw Error('Chrome DevTools endpoint unavailable after two isolated startup attempts');
+}
 const origin='http://127.0.0.1:3014';
 let ws;
 try{
- let port;
- for(let i=0;i<200&&!port;i++){try{port=Number((await readFile(join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);}catch{}if(!port)await new Promise(r=>setTimeout(r,100));}
- assert.ok(port);
- const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
- ws=new WebSocket(targets.find(x=>x.type==='page').webSocketDebuggerUrl);
+ ws=new WebSocket(await startBrowser());
  await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});});
  let seq=0;
  const send=(method,params={})=>new Promise((resolve,reject)=>{
@@ -189,4 +214,4 @@ try{
 
  assert.ok(!(await send('Network.getCookies',{urls:[origin]})).cookies.some(x=>x.name==='__Host-services_account_web'));
  console.log('CI Chrome signup, explicit consent, OTP, account home and logout PASS');
-}finally{ws?.close();browser.kill();await new Promise(r=>setTimeout(r,300));await rm(profile,{recursive:true,force:true,maxRetries:3}).catch(()=>{});}
+}finally{ws?.close();await cleanupBrowser();}
