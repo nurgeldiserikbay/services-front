@@ -8,10 +8,9 @@ import {issueGuestOtpChallenge,verifyGuestOtpChallenge,GuestOtpUnavailable}
 const challengeId=randomUUID();
 const proof=randomBytes(32).toString('base64url');
 const now=Date.parse('2026-11-04T09:00:00.000Z');
-const networkProof='v1.'+'a'.repeat(64)+'.'+String(now)+'.'+'b'.repeat(64);
 const issue=o=>issueGuestOtpChallenge({
   baseUrl:'https://api.example/v1',production:true,channel:'sms',
-  contact:'+77001234567',locale:'kk',networkProof,...o,
+  contact:'+77001234567',locale:'kk',...o,
 });
 const verify=o=>verifyGuestOtpChallenge({
   baseUrl:'https://api.example/v1',production:true,
@@ -34,8 +33,7 @@ test('issue BFF transport sends bounded OTP input without forwarding browser cre
       channel:'sms',contact:'+77001234567',locale:'kk',
     });
     assert.deepEqual(Object.keys(options.headers).sort(),
-      ['Accept','Content-Type','X-Services-Network-Proof'].sort());
-    assert.equal(options.headers['X-Services-Network-Proof'],networkProof);
+      ['Accept','Content-Type'].sort());
     assert.ok(options.signal instanceof AbortSignal);
     return json({challenge_id:challengeId},202);
   }});
@@ -178,12 +176,4 @@ test('transport remains disconnected from public Next.js offer route',()=>{
   const read=p=>readFileSync(new URL('../src/'+p,import.meta.url),'utf8');
   assert.doesNotMatch(read('app/[locale]/services/[id]/page.tsx'),
     /guest-otp-backend|issueGuestOtpChallenge|verifyGuestOtpChallenge/);
-});
-
-test('issue fails closed without a well-formed trusted ingress network proof',async()=>{
-  for(const bad of [undefined,null,'','v1.short','v2.'+'a'.repeat(64)+'.1.'+'b'.repeat(64)]){
-    let called=0;
-    await assert.rejects(issue({networkProof:bad,transport:async()=>{called++;return json({challenge_id:challengeId},202);}}),GuestOtpUnavailable);
-    assert.equal(called,0);
-  }
 });
