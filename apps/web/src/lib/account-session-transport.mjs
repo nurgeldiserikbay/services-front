@@ -4,8 +4,6 @@ const MAX_BYTES=16384;
 export class AccountSessionTransportUnavailable extends Error {
  constructor(){super('Account session transport unavailable');}
 }
-/** The backend no longer accepts this session (revoked, expired or unknown). */
-export class AccountSessionUnauthorized extends AccountSessionTransportUnavailable {}
 function endpoint(baseUrl,production,path){
  if(typeof baseUrl!=='string'||baseUrl.length>500)throw new AccountSessionTransportUnavailable();
  try{
@@ -78,7 +76,6 @@ export async function listBackendAccountSessions({
    method:'GET',headers:headers(accountBearer),cache:'no-store',
    credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
   });
-  if(response.status===401)throw new AccountSessionUnauthorized();
   if(response.status!==200||
     !/^application\/json(?:\s*;|\s*$)/i.test(response.headers.get('content-type')??''))
    throw new AccountSessionTransportUnavailable();
@@ -86,10 +83,7 @@ export async function listBackendAccountSessions({
   if(length!==null&&(!/^\d+$/.test(length)||Number(length)>MAX_BYTES))
    throw new AccountSessionTransportUnavailable();
   return validateList(await readBoundedJson(response));
- }catch(error){
-  if(error instanceof AccountSessionUnauthorized)throw error;
-  throw new AccountSessionTransportUnavailable();
- }
+ }catch{throw new AccountSessionTransportUnavailable();}
 }
 export async function revokeBackendAccountSession({
  baseUrl,production=true,accountBearer,transport=fetch,
