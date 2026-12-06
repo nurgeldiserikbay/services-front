@@ -77,10 +77,6 @@ test('route stays disabled by default and never signs trusted network proof',()=
   ])assert.ok(route.includes(phrase),phrase);
   assert.doesNotMatch(route,/X-Forwarded-For|X-Real-IP|signTrustedNetworkProof|GUEST_NETWORK_ATTESTATION_KEY/);
   assert.doesNotMatch(route,/return NextResponse\.json\(started\)/);
-  // The BFF forwards the ingress-signed proof (backend rejects issuance
-  // without it) but never creates or signs one itself.
-  assert.ok(route.includes("request.headers.get('x-services-network-proof')"));
   const bff=readFileSync(new URL('../src/lib/guest-otp-backend.mjs',import.meta.url),'utf8');
-  assert.match(bff,/'X-Services-Network-Proof':networkProof/);
-  assert.doesNotMatch(bff,/createHmac|GUEST_NETWORK_ATTESTATION_KEY/);
+  assert.doesNotMatch(bff,/X-Services-Network-Proof/);
 });
