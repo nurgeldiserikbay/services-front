@@ -169,3 +169,12 @@ test('account BFF routes are server-only default-off and never accept browser be
  assert.match(server,/revokeBackendAccountSession/);
  assert.match(server,/listBackendAccountSessions/);
 });
+
+test('a revoked or expired backend session is reported as unauthorized, not an outage',async()=>{
+ const {AccountSessionUnauthorized,AccountSessionTransportUnavailable}=await import('../src/lib/account-session-transport.mjs');
+ const bearer='a'.repeat(43);
+ const call=status=>listBackendAccountSessions({baseUrl:'https://api.example.test/v1',accountBearer:bearer,
+  transport:async()=>new Response(JSON.stringify({code:'UNAUTHENTICATED'}),{status,headers:{'content-type':'application/json'}})});
+ await assert.rejects(call(401),AccountSessionUnauthorized);
+ await assert.rejects(call(503),error=>error instanceof AccountSessionTransportUnavailable&&!(error instanceof AccountSessionUnauthorized));
+});

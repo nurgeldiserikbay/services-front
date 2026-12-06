@@ -274,9 +274,9 @@ try{
   headers:{'Sec-Fetch-Site':'same-origin',Cookie:outsiderCookie},
   signal:AbortSignal.timeout(8000),redirect:'manual',
  });
- assert.equal(loggedOutDevices.status,503,
+ assert.equal(loggedOutDevices.status,401,
   'replayed old cookie must not authorize account inventory after logout');
- assert.deepEqual(await loggedOutDevices.json(),{code:'UNAVAILABLE'});
+ assert.deepEqual(await loggedOutDevices.json(),{code:'AUTH_REQUIRED'});
  const repeatLogout=await outsiderLogout();
  assert.equal(repeatLogout.status,503,
   'logout with stale cookie must not falsely report repeated backend success');
@@ -554,11 +554,11 @@ try{
   headers:{'Sec-Fetch-Site':'same-origin',Cookie:cookie},
   signal:AbortSignal.timeout(8000),redirect:'manual',
  });
- assert.equal(revokedDevices.status,503,
+ assert.equal(revokedDevices.status,401,
   'revoked backing session must not grant device inventory despite a valid web cookie');
  assert.match(revokedDevices.headers.get('cache-control')??'',/no-store/i);
  assert.equal(revokedDevices.headers.get('set-cookie'),null);
- assert.deepEqual(await revokedDevices.json(),{code:'UNAVAILABLE'});
+ assert.deepEqual(await revokedDevices.json(),{code:'AUTH_REQUIRED'});
  const revoked=await inbox();
  assert.equal(revoked.status,401,'revocation must defeat still-valid web cookie');
  const denied=await revoked.json();
