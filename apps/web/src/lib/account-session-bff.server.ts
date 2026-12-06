@@ -1,3 +1,4 @@
+import {AccountSessionUnauthorized} from './account-session-transport.mjs';
 import {readBackendCustomerReviewEligibility} from './account-session-transport.mjs';
 import 'server-only';
 import {submitBackendCustomerReview,type CustomerReviewBody} from './account-session-transport.mjs';
@@ -17,7 +18,7 @@ function config(){
 /** Authenticated and backend-revalidated. Never trust cookie validity alone. */
 export async function getAccountWebSessions(cookieValue:string|undefined){
  const cookie=readAccountWebSession(cookieValue);
- if(!cookie)throw new Error('unauthorized');
+ if(!cookie)throw new AccountSessionUnauthorized();
  const result=await listBackendAccountSessions({
   ...config(),accountBearer:cookie.token,
  });
