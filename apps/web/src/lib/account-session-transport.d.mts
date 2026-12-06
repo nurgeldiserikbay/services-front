@@ -1,5 +1,4 @@
 export class AccountSessionTransportUnavailable extends Error {}
-export class AccountSessionUnauthorized extends AccountSessionTransportUnavailable {}
 export type AccountSessionTransportOptions={
  baseUrl:string;production?:boolean;accountBearer:string;transport?:typeof fetch;
 };

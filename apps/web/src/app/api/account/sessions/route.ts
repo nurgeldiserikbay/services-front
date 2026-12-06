@@ -1,7 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {ACCOUNT_WEB_COOKIE} from '@/lib/account-web-session.server';
 import {getAccountWebSessions} from '@/lib/account-session-bff.server';
-import {AccountSessionUnauthorized} from '@/lib/account-session-transport.mjs';
 import {sellerBffSameOrigin} from '@/lib/seller-bff-route-core.mjs';
 
 export const dynamic='force-dynamic';
@@ -22,10 +21,7 @@ export async function GET(request:NextRequest):Promise<NextResponse>{
   const sessions=await getAccountWebSessions(
    request.cookies.get(ACCOUNT_WEB_COOKIE)?.value);
   return NextResponse.json(sessions,{status:200,headers:HEADERS});
- }catch(error){
-  // A missing, revoked or expired session is not an outage.
-  if(error instanceof AccountSessionUnauthorized)
-   return NextResponse.json({code:'UNAUTHENTICATED'},{status:401,headers:HEADERS});
+ }catch{
   return NextResponse.json({code:'UNAVAILABLE'},{status:503,headers:HEADERS});
  }
 }
