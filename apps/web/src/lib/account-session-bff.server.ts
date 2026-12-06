@@ -6,7 +6,7 @@ import {listBackendOrganizations,createBackendOrganizationOffer,listBackendOrgan
 import {readAccountWebSession,authenticateAccountWebMutation}
  from './account-web-session.server';
 import {listBackendAccountSessions,revokeBackendAccountSession,
- revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,withdrawBackendProfessionalOffer,type OfferWithdrawalAction,activateBackendProfessionalOffer,type OfferActivationAction,submitBackendOfferModeration,readBackendOfferModerationStatus,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,submitBackendProfessionalProfileModeration,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
+ revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,withdrawBackendProfessionalOffer,type OfferWithdrawalAction,activateBackendProfessionalOffer,type OfferActivationAction,submitBackendOfferModeration,readBackendOfferModerationStatus,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,submitBackendProfessionalProfileModeration,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type OfferDeliveryMode,type ProfessionalEdit}
  from './account-session-transport.mjs';
 
 function config(){
@@ -170,10 +170,10 @@ export async function getActiveAccountSchedule(cookieValue:string|undefined,requ
 }
 
 /** Sealed account cookie and same-origin CSRF verification precede all draft writes. */
-export async function createOwnProfessionalOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;profileId:string;definitionId:string;title:string;idempotencyKey:string}){
+export async function createOwnProfessionalOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;profileId:string;definitionId:string;title:string;idempotencyKey:string;deliveryMode?:OfferDeliveryMode;cityId?:string|null}){
  const auth=authenticateAccountWebMutation(input);
  if(!auth)throw new Error('unauthorized');
- return createBackendProfessionalOffer({...config(),accountBearer:auth.accountBearer,profileId:input.profileId,definitionId:input.definitionId,title:input.title,idempotencyKey:input.idempotencyKey});
+ return createBackendProfessionalOffer({...config(),accountBearer:auth.accountBearer,profileId:input.profileId,definitionId:input.definitionId,title:input.title,idempotencyKey:input.idempotencyKey,deliveryMode:input.deliveryMode,cityId:input.cityId});
 }
 
 /** Owner inventory is revalidated against the live backend session. */
@@ -218,10 +218,10 @@ export async function getOwnOfferModerationStatus(cookieValue:string|undefined,p
  return readBackendOfferModerationStatus({...config(),accountBearer:session.token,profileId,offerId});
 }
 
-export async function createOwnOrganizationOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;organizationId:string;definitionId:string;title:string;idempotencyKey:string}){
+export async function createOwnOrganizationOffer(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;organizationId:string;definitionId:string;title:string;idempotencyKey:string;deliveryMode?:OfferDeliveryMode;cityId?:string|null}){
  const auth=authenticateAccountWebMutation(input);
  if(!auth)throw new Error('unauthorized');
- return createBackendOrganizationOffer({...config(),accountBearer:auth.accountBearer,organizationId:input.organizationId,definitionId:input.definitionId,title:input.title,idempotencyKey:input.idempotencyKey});
+ return createBackendOrganizationOffer({...config(),accountBearer:auth.accountBearer,organizationId:input.organizationId,definitionId:input.definitionId,title:input.title,idempotencyKey:input.idempotencyKey,deliveryMode:input.deliveryMode,cityId:input.cityId});
 }
 
 /** Owner inventory is revalidated against the live backend session. */

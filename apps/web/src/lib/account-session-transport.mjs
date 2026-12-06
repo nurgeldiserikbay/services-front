@@ -602,16 +602,26 @@ export async function readBackendActiveSchedule({
  }catch{throw new AccountSessionTransportUnavailable();}
 }
 
+const OFFER_DELIVERY_MODES=['online','at_location','at_customer','hybrid'];
+/** Online is the default and carries no city; in-person modes need a city id. Returns the extra body fields or null when invalid. */
+export function offerDeliveryFields(deliveryMode,cityId){
+ if(deliveryMode===undefined||deliveryMode===null||deliveryMode==='online')return cityId===undefined||cityId===null?{}:null;
+ if(!OFFER_DELIVERY_MODES.includes(deliveryMode)||typeof cityId!=='string'||!UUID.test(cityId))return null;
+ return {delivery_mode:deliveryMode,city_id:cityId.toLowerCase()};
+}
+
 /** Personal draft creation: strict receipt, no browser bearer forwarding. */
-export async function createBackendProfessionalOffer({baseUrl,production=true,accountBearer,profileId,definitionId,title,idempotencyKey,transport=fetch}){
+export async function createBackendProfessionalOffer({baseUrl,production=true,accountBearer,profileId,definitionId,title,idempotencyKey,deliveryMode,cityId,transport=fetch}){
  if(![profileId,definitionId,idempotencyKey].every(x=>typeof x==='string'&&UUID.test(x))||
     typeof title!=='string'||title.trim().length<3||title.trim().length>200||/[\u0000-\u001f\u007f]/.test(title))
   throw new AccountSessionTransportUnavailable();
+ const delivery=offerDeliveryFields(deliveryMode,cityId);
+ if(!delivery)throw new AccountSessionTransportUnavailable();
  const id=profileId.toLowerCase(),definition=definitionId.toLowerCase(),name=title.trim();
  try{
   const response=await transport(endpoint(baseUrl,production,'/me/professional-profiles/'+id+'/offers'),{
    method:'POST',headers:{...headers(accountBearer),'Content-Type':'application/json','Idempotency-Key':idempotencyKey},
-   body:JSON.stringify({definition_id:definition,title:name}),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+   body:JSON.stringify({definition_id:definition,title:name,...delivery}),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
   });
   if([401,403,404,409].includes(response.status)){
    if(response.body)void response.body.cancel().catch(()=>{});
@@ -792,15 +802,17 @@ export async function readBackendOfferModerationStatus({baseUrl,production=true,
  }catch{throw new AccountSessionTransportUnavailable();}
 }
 
-export async function createBackendOrganizationOffer({baseUrl,production=true,accountBearer,organizationId,definitionId,title,idempotencyKey,transport=fetch}){
+export async function createBackendOrganizationOffer({baseUrl,production=true,accountBearer,organizationId,definitionId,title,idempotencyKey,deliveryMode,cityId,transport=fetch}){
  if(![organizationId,definitionId,idempotencyKey].every(x=>typeof x==='string'&&UUID.test(x))||
     typeof title!=='string'||title.trim().length<3||title.trim().length>200||/[\u0000-\u001f\u007f]/.test(title))
   throw new AccountSessionTransportUnavailable();
+ const delivery=offerDeliveryFields(deliveryMode,cityId);
+ if(!delivery)throw new AccountSessionTransportUnavailable();
  const id=organizationId.toLowerCase(),definition=definitionId.toLowerCase(),name=title.trim();
  try{
   const response=await transport(endpoint(baseUrl,production,'/me/organizations/'+id+'/offers'),{
    method:'POST',headers:{...headers(accountBearer),'Content-Type':'application/json','Idempotency-Key':idempotencyKey},
-   body:JSON.stringify({definition_id:definition,title:name}),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+   body:JSON.stringify({definition_id:definition,title:name,...delivery}),cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
   });
   if([401,403,404,409].includes(response.status)){
    if(response.body)void response.body.cancel().catch(()=>{});
