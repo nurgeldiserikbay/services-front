@@ -20,6 +20,7 @@ export default async function AccountPage({params}:{params:Promise<{locale:strin
  const kk=locale==='kk';
  const links=[
   {enabled:process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFERS==='enabled'&&process.env.SERVICES_WEB_ENABLE_ORGANIZATION_INVENTORY==='enabled',path:'organizations',label:kk?'Менің компанияларым':'Мои компании'},
+  {enabled:process.env.SERVICES_WEB_ENABLE_AFFILIATIONS==='enabled',path:'affiliations',label:kk?'Компаниялардан шақырулар':'Приглашения от компаний'},
   {enabled:process.env.SERVICES_WEB_ENABLE_CUSTOMER_REQUESTS==='enabled',path:'my-requests',label:kk?'Менің тапсырыстарым':'Мои заказы'},
   {enabled:process.env.SERVICES_WEB_ENABLE_PROFESSIONAL_PROFILES==='enabled',path:'profiles',label:kk?'Мамандық профильдері':'Профили специалиста'},
   {enabled:process.env.SERVICES_WEB_ENABLE_SELLER_BFF==='enabled'&&process.env.SERVICES_WEB_ENABLE_SELLER_WORKSPACE==='enabled',path:'requests',label:kk?'Өтінімдер':'Заявки'},

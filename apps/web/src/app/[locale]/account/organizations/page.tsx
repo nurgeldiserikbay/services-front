@@ -4,6 +4,9 @@ import Link from 'next/link';
 import {isLocale} from '@/lib/i18n';
 import {ACCOUNT_WEB_COOKIE} from '@/lib/account-web-session.server';
 import {getOwnOrganizations} from '@/lib/account-session-bff.server';
+import {sessionCsrf} from '@/lib/companies.server';
+import CreateCompanyForm from '@/components/companies/CreateCompanyForm';
+import CompanyActionButton from '@/components/companies/CompanyActionButton';
 export const dynamic='force-dynamic';
 export const revalidate=0;
 export const runtime='nodejs';
@@ -16,7 +19,10 @@ export default async function OrganizationsPage({params,searchParams}:{params:Pr
   process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFERS!=='enabled'||
   process.env.SERVICES_WEB_ENABLE_ORGANIZATION_INVENTORY!=='enabled')notFound();
  let page;
- try{page=await getOwnOrganizations((await cookies()).get(ACCOUNT_WEB_COOKIE)?.value,cursor??null);}catch{notFound();}
+ const cookie=(await cookies()).get(ACCOUNT_WEB_COOKIE)?.value;
+ try{page=await getOwnOrganizations(cookie,cursor??null);}catch{notFound();}
+ const companies=process.env.SERVICES_WEB_ENABLE_COMPANIES==='enabled',team=process.env.SERVICES_WEB_ENABLE_AFFILIATIONS==='enabled';
+ const csrf=companies?sessionCsrf(cookie):'';
  const kk=locale==='kk',base='/'+locale+'/account/organizations';
  return <main id="main-content" className="shell">
   <header className="header"><Link className="brand" href={'/'+locale}>Services<span className="brandDot">.</span></Link>
@@ -28,7 +34,11 @@ export default async function OrganizationsPage({params,searchParams}:{params:Pr
     <h2>{organization.name}</h2>
     <p>{organization.status==='active'?(kk?'Белсенді':'Активна'):(kk?'Жоба':'Черновик')}</p>
     {process.env.SERVICES_WEB_ENABLE_ORGANIZATION_OFFER_INVENTORY==='enabled'&&<Link href={base+'/'+organization.id+'/offers'}>{kk?'Қызметтерді басқару':'Управление услугами'}</Link>}
+    {team&&<> · <Link href={base+'/'+organization.id+'/team'}>{kk?'Команда':'Команда'}</Link></>}
+    {companies&&organization.status==='draft'&&<p><CompanyActionButton kk={kk} csrf={csrf} url={'/api/account/companies/'+organization.id+'/submit-moderation'} label={kk?'Тексеруге жіберу':'Отправить на проверку'} done={kk?'Тексеруге жіберілді.':'Отправлено на проверку.'}/></p>}
+    {organization.status==='active'&&<p><Link href={'/'+locale+'/organizations/'+organization.id}>{kk?'Жария бет':'Публичная страница'}</Link></p>}
    </article></li>)}</ul>}
+  {companies&&<CreateCompanyForm kk={kk} csrf={csrf}/>}
   <nav aria-label={kk?'Компаниялар беттері':'Страницы компаний'}>
    {cursor&&<Link href={base}>{kk?'Бірінші бет':'Первая страница'}</Link>}
    {page.next_cursor&&<Link href={base+'?cursor='+encodeURIComponent(page.next_cursor)}>{kk?'Келесі бет':'Следующая страница'}</Link>}
