@@ -47,6 +47,8 @@ export async function startGuestChallenge(input:{
   locale:'kk'|'ru';
   origin:string|null;
   fetchSite:string|null;
+  /** Signed by trusted ingress; the BFF never creates one. */
+  networkProof:string|null;
 }){
   requireInternalGate();
   requireTrustedOrigin(input.origin,input.fetchSite);
@@ -55,6 +57,7 @@ export async function startGuestChallenge(input:{
     baseUrl:process.env.SERVICES_API_BASE_URL,
     production:process.env.NODE_ENV==='production',
     channel:input.channel,contact:input.contact,locale:input.locale,
+    networkProof:input.networkProof,
   });
   const sealed=sealGuestChallenge(key,challenge.challengeId);
   return {

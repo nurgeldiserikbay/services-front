@@ -77,6 +77,7 @@ export async function POST(request:NextRequest):Promise<NextResponse>{
       channel:input.channel,contact:input.contact,locale:input.locale,
       origin:request.headers.get('origin'),
       fetchSite:request.headers.get('sec-fetch-site'),
+      networkProof:request.headers.get('x-services-network-proof'),
     });
     // Only a newly issued challenge and synchronizer reach the browser.
     const response=NextResponse.json({

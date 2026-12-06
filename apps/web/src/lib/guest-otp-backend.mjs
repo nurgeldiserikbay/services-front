@@ -23,11 +23,13 @@ function endpoint(base,suffix,production){
   }catch{throw new GuestOtpUnavailable();}
 }
 
-async function postJson(url,payload,expectedStatus,transport){
+const NETWORK_PROOF=/^v1\.[0-9a-f]{64}\.[0-9]{10,13}\.[0-9a-f]{64}$/;
+
+async function postJson(url,payload,expectedStatus,transport,extraHeaders={}){
   try{
     const response=await transport(url,{
       method:'POST',cache:'no-store',redirect:'manual',credentials:'omit',
-      headers:{'Content-Type':'application/json',Accept:'application/json'},
+      headers:{'Content-Type':'application/json',Accept:'application/json',...extraHeaders},
       body:JSON.stringify(payload),
       signal:AbortSignal.timeout(5000),
     });
@@ -68,14 +70,19 @@ async function postJson(url,payload,expectedStatus,transport){
  * and the future same-origin BFF must enforce CSRF before this operation.
  */
 export async function issueGuestOtpChallenge({
-  baseUrl,production=false,channel,contact,locale,transport=fetch,
+  baseUrl,production=false,channel,contact,locale,networkProof,transport=fetch,
 }){
   if(!['email','sms'].includes(channel)||typeof contact!=='string'||
     contact.length<3||contact.length>320||
     !['kk','ru'].includes(locale)||/[\x00-\x1f\x7f]/.test(contact))
     throw new GuestOtpUnavailable();
+  // Backend requires the trusted-ingress network proof for quota accounting;
+  // without it every guest OTP start fails closed. Forward only a well-formed one.
+  if(typeof networkProof!=='string'||!NETWORK_PROOF.test(networkProof))
+    throw new GuestOtpUnavailable();
   const url=endpoint(baseUrl,'',production);
-  const data=await postJson(url,{channel,contact,locale},202,transport);
+  const data=await postJson(url,{channel,contact,locale},202,transport,
+    {'X-Services-Network-Proof':networkProof});
   if(!data||typeof data!=='object'||Array.isArray(data)||
     Object.keys(data).length!==1||typeof data.challenge_id!=='string'||
     !UUID.test(data.challenge_id))throw new GuestOtpUnavailable();
