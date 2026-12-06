@@ -320,6 +320,30 @@ export async function publishBackendProfessionalProfile({baseUrl,production=true
  }catch{throw new AccountSessionTransportUnavailable();}
 }
 
+/** Owner submits the current profile version for first-instance moderation. */
+export async function submitBackendProfessionalProfileModeration({baseUrl,production=true,accountBearer,id,version,transport=fetch}){
+ if(typeof id!=='string'||!UUID.test(id)||!Number.isSafeInteger(version)||version<1||version>=2147483646)
+  throw new AccountSessionTransportUnavailable();
+ try{
+  const response=await transport(endpoint(baseUrl,production,'/me/professional-profiles/'+id.toLowerCase()+'/submit-moderation'),{
+   method:'POST',headers:{...headers(accountBearer),'Content-Type':'application/json','If-Match':'"'+version+'"'},
+   body:'{}',cache:'no-store',credentials:'omit',redirect:'manual',signal:AbortSignal.timeout(5000),
+  });
+  if(response.status===409){if(response.body)void response.body.cancel().catch(()=>{});return 'conflict';}
+  const cache=response.headers.get('cache-control')??'';
+  if(response.status!==201||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(response.headers.get('content-type')??'')||
+   !/(?:^|,)\s*no-store\s*(?:,|$)/i.test(cache)){
+   if(response.body)void response.body.cancel().catch(()=>{});
+   throw new AccountSessionTransportUnavailable();
+  }
+  const row=await readBoundedJson(response);
+  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).sort().join(',')!=='case_id,profile_id,profile_version,state'||
+   row.profile_id!==id.toLowerCase()||row.profile_version!==version||row.state!=='decision'||
+   typeof row.case_id!=='string'||!UUID.test(row.case_id))
+   throw new AccountSessionTransportUnavailable();
+  return 'submitted';
+ }catch{throw new AccountSessionTransportUnavailable();}
+}
 
 /** Owner-only rejected decision lookup; an advisory read, not authorization. */
 export async function readBackendAppealableProfileRejection({baseUrl,production=true,accountBearer,id,transport=fetch}){

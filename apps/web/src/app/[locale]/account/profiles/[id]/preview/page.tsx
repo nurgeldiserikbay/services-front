@@ -5,6 +5,7 @@ import {isLocale} from '@/lib/i18n';
 import {ACCOUNT_WEB_COOKIE} from '@/lib/account-web-session.server';
 import {getOwnProfessionalProfilePreview,getProfessionalProfileCreationContext,getOwnAppealableProfileRejection} from '@/lib/account-session-bff.server';
 import PublishProfileButton from '../../PublishProfileButton';
+import SubmitProfileModerationButton from '../../SubmitProfileModerationButton';
 import AppealProfileButton from '../../AppealProfileButton';
 export const dynamic='force-dynamic';
 export const revalidate=0;
@@ -55,6 +56,7 @@ export default async function ProfilePreviewPage({params}:{params:Promise<{local
    </article>:<p>{kk?'Әлі жарияланбаған.':'Ещё не опубликован.'}</p>}
   </section>
   {appealCsrf&&rejection&&<AppealProfileButton id={preview.id} version={rejection.profile_version} decisionId={rejection.decision_id} csrf={appealCsrf} kk={kk}/>}
+  {publishCsrf&&<SubmitProfileModerationButton kk={kk} csrf={publishCsrf} id={preview.id} version={preview.draft.version}/>}
   {publishCsrf&&<PublishProfileButton kk={kk} csrf={publishCsrf} id={preview.id} version={preview.draft.version}/>}
  </main>;
 }

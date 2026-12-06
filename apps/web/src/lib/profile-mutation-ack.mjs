@@ -2,6 +2,7 @@ const RESPONSES={
  edit:{status:200,code:'UPDATED'},
  publish:{status:201,code:'PUBLISHED'},
  appeal:{status:201,code:'SUBMITTED'},
+ moderation:{status:201,code:'SUBMITTED_FOR_MODERATION'},
 };
 const MAX_BYTES=128;
 

@@ -6,7 +6,7 @@ import {listBackendOrganizations,createBackendOrganizationOffer,listBackendOrgan
 import {readAccountWebSession,authenticateAccountWebMutation}
  from './account-web-session.server';
 import {listBackendAccountSessions,revokeBackendAccountSession,
- revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,withdrawBackendProfessionalOffer,type OfferWithdrawalAction,activateBackendProfessionalOffer,type OfferActivationAction,submitBackendOfferModeration,readBackendOfferModerationStatus,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
+ revokeBackendAccountSessionById,readBackendAccountMe,listBackendProfessionalProfiles,createBackendProfessionalProfile,createBackendProfessionalOffer,updateBackendProfessionalOffer,withdrawBackendProfessionalOffer,type OfferWithdrawalAction,activateBackendProfessionalOffer,type OfferActivationAction,submitBackendOfferModeration,readBackendOfferModerationStatus,type DraftOfferEdit,listBackendProfessionalOffers,updateBackendProfessionalProfile,readBackendProfessionalProfilePreview,publishBackendProfessionalProfile,submitBackendProfessionalProfileModeration,readBackendAppealableProfileRejection,requestBackendProfessionalProfileAppeal,completeBackendCustomerRequest,listBackendCustomerRequests,mutateBackendAccountSchedule,readBackendActiveSchedule,type ScheduleProposalBody,type ProfessionalEdit}
  from './account-session-transport.mjs';
 
 function config(){
@@ -104,6 +104,12 @@ export async function publishOwnProfessionalProfile(input:{cookieValue:string|un
  const auth=authenticateAccountWebMutation(input);
  if(!auth)throw new Error('unauthorized');
  return publishBackendProfessionalProfile({...config(),accountBearer:auth.accountBearer,id:input.id,version:input.version});
+}
+
+export async function submitOwnProfessionalProfileModeration(input:{cookieValue:string|undefined;csrfToken:string|undefined;origin:string|null;fetchSite:string|null;id:string;version:number}){
+ const auth=authenticateAccountWebMutation(input);
+ if(!auth)throw new Error('unauthorized');
+ return submitBackendProfessionalProfileModeration({...config(),accountBearer:auth.accountBearer,id:input.id,version:input.version});
 }
 
 export async function getOwnAppealableProfileRejection(cookieValue:string|undefined,id:string){
