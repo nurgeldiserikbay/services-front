@@ -111,4 +111,4 @@ export function validReviewReportBody(body:unknown):body is ReviewReportBody;
 export function submitBackendReviewReport(options:AccountSessionTransportOptions&{reviewId:string;body:ReviewReportBody}):Promise<{kind:'submitted';id:string}|{kind:'invalid'|'not_found'|'conflict'}>;
 
 export type OfferDeliveryMode='online'|'at_location'|'at_customer'|'hybrid';
-export function offerDeliveryFields(deliveryMode:unknown,cityId:unknown):{}|{delivery_mode:Exclude<OfferDeliveryMode,'online'>;city_id:string}|null;
+export function offerDeliveryFields(deliveryMode:unknown,cityId:unknown):Record<string,never>|{delivery_mode:Exclude<OfferDeliveryMode,'online'>;city_id:string}|null;
