@@ -14,10 +14,15 @@ export function proxy(request: NextRequest) {
   // has streamed, so the browser would get 200 with the not-found UI. Pages
   // still verify the session themselves when the cookie is present.
   if (PRIVATE_ACCOUNT_PATH.test(pathname) && !request.cookies.has(ACCOUNT_WEB_COOKIE)) {
-    return new NextResponse('Not found', {
+    const locale = pathname.startsWith('/ru') ? 'ru' : 'kk';
+    const text = locale === 'ru' ? 'Страница не найдена' : 'Бет табылмады';
+    const body = '<!DOCTYPE html><html lang="' + locale + '"><head><meta charset="utf-8">' +
+      '<meta name="robots" content="noindex, nofollow"><title>404</title></head>' +
+      '<body><main><h1>404</h1><p>' + text + '</p><p><a href="/' + locale + '">Services</a></p></main></body></html>';
+    return new NextResponse(body, {
       status: 404,
       headers: {
-        'Content-Type': 'text/plain; charset=utf-8',
+        'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'private, no-store, max-age=0',
         'X-Robots-Tag': 'noindex, nofollow',
       },
