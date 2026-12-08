@@ -37,6 +37,7 @@ export type ProfessionalProfilePreview={
 export function readBackendProfessionalProfilePreview(options:AccountSessionTransportOptions&{profileId:string}):Promise<ProfessionalProfilePreview>;
 
 export function publishBackendProfessionalProfile(options:AccountSessionTransportOptions&{id:string;version:number}):Promise<'published'|'conflict'>;
+export function submitBackendProfessionalProfileModeration(options:AccountSessionTransportOptions&{id:string;version:number}):Promise<'submitted'|'conflict'>;
 
 export type AppealableRejection={decision_id:string;profile_id:string;profile_version:number};
 export function readBackendAppealableProfileRejection(options:AccountSessionTransportOptions&{id:string}):Promise<AppealableRejection|null>;
@@ -64,7 +65,7 @@ export type ActiveScheduleProposal={id:string;revision:number;initiator:'custome
 export type ActiveScheduleView={request_id:string;request_version:number;actor:'customer'|'seller';can_propose:boolean;proposal:ActiveScheduleProposal|null};
 export function readBackendActiveSchedule(options:ScheduleTransportOptions&{requestId:string}):Promise<ActiveScheduleView>;
 
-export function createBackendProfessionalOffer(options:AccountSessionTransportOptions&{profileId:string;definitionId:string;title:string;idempotencyKey:string}):Promise<{kind:'created';id:string}|{kind:'conflict'|'not_found'}>;
+export function createBackendProfessionalOffer(options:AccountSessionTransportOptions&{profileId:string;definitionId:string;title:string;idempotencyKey:string;deliveryMode?:OfferDeliveryMode;cityId?:string|null}):Promise<{kind:'created';id:string}|{kind:'conflict'|'not_found'}>;
 
 export type OwnProfessionalOffer={id:string;definition_id:string;title:string;status:'draft'|'published'|'paused'|'archived';revision:number;delivery_mode:'online'|'at_location'|'at_customer'|'hybrid';price_label:string|null};
 export type OwnProfessionalOfferPage={items:OwnProfessionalOffer[];next_cursor:string|null};
@@ -87,7 +88,7 @@ export type OfferModerationStatus={offer_id:string;offer_revision:number;state:'
 export function readBackendOfferModerationStatus(options:AccountSessionTransportOptions&{profileId:string;offerId:string}):Promise<OfferModerationStatus>;
 
 export type OrganizationOfferModerationSubmission=Omit<OfferModerationSubmission,'state'>&{state:'triage'|'in_review'|'decision'};
-export function createBackendOrganizationOffer(options:AccountSessionTransportOptions&{organizationId:string;definitionId:string;title:string;idempotencyKey:string}):Promise<{kind:'created';id:string}|{kind:'conflict'|'not_found'}>;
+export function createBackendOrganizationOffer(options:AccountSessionTransportOptions&{organizationId:string;definitionId:string;title:string;idempotencyKey:string;deliveryMode?:OfferDeliveryMode;cityId?:string|null}):Promise<{kind:'created';id:string}|{kind:'conflict'|'not_found'}>;
 export function listBackendOrganizationOffers(options:AccountSessionTransportOptions&{organizationId:string;cursor?:string|null}):Promise<OwnProfessionalOfferPage>;
 export function updateBackendOrganizationOffer(options:AccountSessionTransportOptions&{organizationId:string;offerId:string;revision:number;body:DraftOfferEdit}):Promise<{kind:'updated';id:string;revision:number}|{kind:'conflict'|'not_found'}>;
 export function withdrawBackendOrganizationOffer(options:AccountSessionTransportOptions&{organizationId:string;offerId:string;revision:number;action:OfferWithdrawalAction}):Promise<{kind:'updated';id:string;revision:number;status:'paused'|'archived'}|{kind:'conflict'|'not_found'}>;
@@ -108,3 +109,6 @@ export function readBackendCustomerReviewEligibility(options:AccountSessionTrans
 export type ReviewReportBody={reason_code:'PERSONAL_DATA'|'ABUSE'|'SPAM'|'UNVERIFIED_EXPERIENCE'|'IRRELEVANT_CONTENT'};
 export function validReviewReportBody(body:unknown):body is ReviewReportBody;
 export function submitBackendReviewReport(options:AccountSessionTransportOptions&{reviewId:string;body:ReviewReportBody}):Promise<{kind:'submitted';id:string}|{kind:'invalid'|'not_found'|'conflict'}>;
+
+export type OfferDeliveryMode='online'|'at_location'|'at_customer'|'hybrid';
+export function offerDeliveryFields(deliveryMode:unknown,cityId:unknown):Record<string,never>|{delivery_mode:Exclude<OfferDeliveryMode,'online'>;city_id:string}|null;
